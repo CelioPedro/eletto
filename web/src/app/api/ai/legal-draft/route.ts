@@ -1,10 +1,37 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateGeminiJson } from "@/lib/gemini";
+import { getSessionUser } from "@/lib/auth";
+import { getPool } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const user = await getSessionUser();
+    if (!user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Faça login ou cadastre-se para gerar minutas jurídicas periciais com inteligência artificial.",
+          requiresAuth: true,
+        },
+        { status: 401 }
+      );
+    }
+
+    const isPro = user.plan === "pro" || user.plan === "escritorio";
+
+    if (!isPro && user.credits <= 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Você utilizou seus 3 créditos gratuitos de geração jurídica. Faça upgrade para o Plano Pro para minutas e dossiês ilimitados.",
+          requiresPro: true,
+          remainingCredits: 0,
+        },
+        { status: 403 }
+      );
+    }
     const body = await req.json();
     const {
       candidateName,
@@ -84,10 +111,25 @@ Diretrizes:
 
     const geminiRes = await generateGeminiJson(systemPrompt, userPrompt);
 
+    let remainingCredits = user.credits;
+    if (!isPro) {
+      const pool = getPool();
+      const updateRes = await pool.query(
+        `UPDATE app_user
+         SET credits = GREATEST(credits - 1, 0), updated_at = NOW()
+         WHERE id = $1
+         RETURNING credits`,
+        [user.id]
+      );
+      remainingCredits = updateRes.rows[0]?.credits ?? Math.max(user.credits - 1, 0);
+    }
+
     return NextResponse.json({
       success: true,
       model: geminiRes.model,
       draft: geminiRes.data,
+      remainingCredits,
+      isPro,
     });
   } catch (err: any) {
     console.error("Erro na API /api/ai/legal-draft:", err);

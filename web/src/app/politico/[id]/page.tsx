@@ -47,6 +47,21 @@ export default async function PoliticoPage({ params, searchParams }: PageProps<"
   const photoUrl = await getPersonPhotoUrl(personId);
   const photoProvenance = photoUrl ? await getPersonPhotoProvenance(personId) : null;
 
+  const candidateExportData = [
+    {
+      "Nome": displayName,
+      "CPF": formatCpf(person.cpf) || "Não informado",
+      "Título Eleitoral": person.voterId || "Não informado",
+      "Último Cargo": latestCandidacy?.office || "Não informado",
+      "Partido": latestCandidacy?.partyAbbr || "Não informado",
+      "UF": latestCandidacy?.state || "BR",
+      "Ano Eleição": latestCandidacy?.year || "Não informado",
+      "Total Arrecadado (R$)": overviewFinance ? (overviewFinance.donationsTotalCents / 100).toFixed(2) : "0.00",
+      "Total Gasto (R$)": overviewFinance ? (overviewFinance.expensesTotalCents / 100).toFixed(2) : "0.00",
+      "Fonte": "Tribunal Superior Eleitoral (TSE)",
+    },
+  ];
+
   return (
       <main className="mx-auto w-full max-w-4xl pt-8">
         <PageHeader
@@ -66,6 +81,7 @@ export default async function PoliticoPage({ params, searchParams }: PageProps<"
                 datasetName={`Dados de ${displayName}`}
                 label="Exportar Planilha"
                 sampleColumns={["Ano", "Cargo", "Partido", "Bens Declarados", "Total Doações", "Total Despesas"]}
+                data={candidateExportData}
               />
               <Link
                 href={`/politico/${person.id}/dossie`}
@@ -134,6 +150,7 @@ export default async function PoliticoPage({ params, searchParams }: PageProps<"
                 datasetName={`Dados de ${displayName}`}
                 label="Exportar Planilha"
                 sampleColumns={["Ano", "Cargo", "Partido", "Bens Declarados", "Total Doações", "Total Despesas"]}
+                data={candidateExportData}
               />
               <Link
                 href={`/politico/${person.id}/dossie`}

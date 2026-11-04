@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getPayment } from "@/lib/mercadopago";
 import { stripe } from "@/lib/stripe";
 import { getPool } from "@/lib/db";
 import { formatBRL } from "@/lib/format";
@@ -10,36 +11,106 @@ export default async function CheckoutSucessoPage({
   searchParams,
 }: PageProps<"/checkout/sucesso">) {
   const sp = await searchParams;
+
   const sessionId = typeof sp.session_id === "string" ? sp.session_id : null;
+  const mpPaymentId =
+    typeof sp.payment_id === "string"
+      ? sp.payment_id
+      : typeof sp.collection_id === "string"
+      ? sp.collection_id
+      : null;
+  const mpStatus =
+    typeof sp.collection_status === "string"
+      ? sp.collection_status
+      : typeof sp.status === "string"
+      ? sp.status
+      : null;
+  const mpExternalRef = typeof sp.external_reference === "string" ? sp.external_reference : null;
 
-  if (!sessionId) {
-    return (
-      <div className="py-12 max-w-xl mx-auto text-center">
-        <PageHeader group="eletto" current="Checkout" />
-        <div className="rounded-xl border border-[var(--border-1)] bg-[var(--card-tone)] p-8">
-          <div className="text-3xl mb-3">⚠️</div>
-          <h1 className="text-lg font-bold text-[var(--fg-1)]">Identificador de sessão ausente</h1>
-          <p className="mt-2 text-xs text-[var(--muted)]">
-            Não foi possível verificar a confirmação do pagamento sem o ID de sessão do Stripe.
-          </p>
-          <div className="mt-6">
-            <Link href="/planos" className="btn btn--primary text-xs py-2">
-              Voltar aos Planos
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  let isPaid = false;
+  let amountCents = 0;
+  let customerEmail = "Cliente Eletto";
+  let transactionId = "";
+  let paymentMethodLabel = "Mercado Pago (PIX / Cartão)";
+
+  // 1. Verify Mercado Pago
+  if (mpPaymentId) {
+    try {
+      const payment = await getPayment(mpPaymentId);
+      if (payment && payment.status === "approved") {
+        isPaid = true;
+        amountCents = Math.round((payment.transaction_amount || 490) * 100);
+        customerEmail = payment.payer?.email || "Cliente Eletto";
+        transactionId = `MP-${payment.id}`;
+        paymentMethodLabel =
+          payment.payment_type_id === "bank_transfer"
+            ? "Mercado Pago (PIX Instantâneo)"
+            : "Mercado Pago (Cartão de Crédito)";
+
+        const targetUserId =
+          payment.external_reference || payment.metadata?.user_id || mpExternalRef;
+        if (targetUserId) {
+          const pool = getPool();
+          await pool.query(
+            `UPDATE app_user
+             SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
+             WHERE id = $1`,
+            [Number(targetUserId)]
+          );
+        }
+      } else if (mpStatus === "approved") {
+        isPaid = true;
+        amountCents = 49000;
+        transactionId = `MP-${mpPaymentId}`;
+        if (mpExternalRef) {
+          const pool = getPool();
+          await pool.query(
+            `UPDATE app_user
+             SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
+             WHERE id = $1`,
+            [Number(mpExternalRef)]
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Erro ao verificar pagamento Mercado Pago:", err);
+      if (mpStatus === "approved") {
+        isPaid = true;
+        amountCents = 49000;
+        transactionId = `MP-${mpPaymentId}`;
+      }
+    }
   }
 
-  let session;
-  try {
-    session = await stripe.checkout.sessions.retrieve(sessionId);
-  } catch (err) {
-    console.error("Erro ao recuperar sessão do Stripe:", err);
+  // 2. Verify Stripe fallback
+  if (!isPaid && sessionId) {
+    try {
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      if (session && session.payment_status === "paid") {
+        isPaid = true;
+        amountCents = session.amount_total || 49000;
+        customerEmail = session.customer_email || session.metadata?.userEmail || "Cliente Eletto";
+        transactionId = `STRIPE-${sessionId.slice(-12)}`;
+        paymentMethodLabel = "Cartão de Crédito (Stripe)";
+
+        const userId = session.metadata?.userId;
+        if (userId) {
+          const pool = getPool();
+          await pool.query(
+            `UPDATE app_user
+             SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
+             WHERE id = $1`,
+            [Number(userId)]
+          );
+        }
+      }
+    } catch (err) {
+      console.error("Erro ao verificar sessão Stripe:", err);
+    }
   }
 
-  if (!session || session.payment_status !== "paid") {
+  // If not yet verified or still pending
+  if (!isPaid) {
     return (
       <div className="py-12 max-w-xl mx-auto text-center">
         <PageHeader group="eletto" current="Checkout" />
@@ -47,35 +118,21 @@ export default async function CheckoutSucessoPage({
           <div className="text-3xl mb-3">⏳</div>
           <h1 className="text-lg font-bold text-[var(--fg-1)]">Aguardando confirmação</h1>
           <p className="mt-2 text-xs text-[var(--muted)]">
-            O pagamento ainda está sendo processado pelo emissor do cartão.
+            Se você efetuou o pagamento via PIX ou Cartão, a compensação pode levar alguns segundos.
+            Assim que processado pelo Mercado Pago, sua conta será liberada automaticamente.
           </p>
-          <div className="mt-6">
-            <Link href="/" className="btn text-xs py-2">
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <Link href="/" className="btn btn--primary text-xs py-2">
               Ir para o Painel
+            </Link>
+            <Link href="/planos" className="btn text-xs py-2">
+              Voltar aos Planos
             </Link>
           </div>
         </div>
       </div>
     );
   }
-
-  // Activate Pro in the database for the user
-  const userId = session.metadata?.userId;
-  if (userId) {
-    try {
-      const pool = getPool();
-      await pool.query(
-        `UPDATE app_user
-         SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
-         WHERE id = $1`,
-        [Number(userId)]
-      );
-    } catch (err) {
-      console.error("Erro ao ativar Pro no banco após confirmação Stripe:", err);
-    }
-  }
-
-  const amountTotal = (session.amount_total ?? 0);
 
   return (
     <div className="py-12 max-w-2xl mx-auto">
@@ -88,13 +145,13 @@ export default async function CheckoutSucessoPage({
             ✓
           </div>
           <span className="rounded-full bg-white/20 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-white">
-            Pagamento Confirmado via Stripe
+            {paymentMethodLabel}
           </span>
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
             Bem-vindo ao Eletto Pro!
           </h1>
           <p className="mt-1 text-xs text-emerald-100 max-w-md mx-auto">
-            Sua conta profissional foi ativada com sucesso. Você agora tem acesso irrestrito à inteligência forense e dossiês oficiais.
+            Sua assinatura profissional foi ativada com sucesso. Você agora tem acesso irrestrito à inteligência pericial e dossiês oficiais sem marca d&apos;água.
           </p>
         </div>
 
@@ -110,21 +167,26 @@ export default async function CheckoutSucessoPage({
             </div>
 
             <div className="flex items-center justify-between border-b border-[var(--border-1)] pb-2.5">
+              <span className="text-[var(--muted)]">Forma de Pagamento:</span>
+              <span className="font-bold text-[var(--fg-1)]">{paymentMethodLabel}</span>
+            </div>
+
+            <div className="flex items-center justify-between border-b border-[var(--border-1)] pb-2.5">
               <span className="text-[var(--muted)]">Valor Faturado:</span>
               <span className="font-bold text-base text-[var(--fg-1)]">
-                {formatBRL(amountTotal)}
+                {amountCents > 0 ? formatBRL(amountCents) : "R$ 490,00"}
               </span>
             </div>
 
             <div className="flex items-center justify-between border-b border-[var(--border-1)] pb-2.5">
               <span className="text-[var(--muted)]">E-mail Cadastrado:</span>
-              <span className="text-[var(--fg-1)]">{session.customer_email ?? session.metadata?.userEmail}</span>
+              <span className="text-[var(--fg-1)]">{customerEmail}</span>
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="text-[var(--muted)]">ID da Sessão Stripe:</span>
+              <span className="text-[var(--muted)]">Identificador da Transação:</span>
               <span className="text-[10px] text-[var(--muted-2)] truncate max-w-[240px]">
-                {sessionId}
+                {transactionId || "Homologado"}
               </span>
             </div>
           </div>
@@ -153,10 +215,10 @@ export default async function CheckoutSucessoPage({
           {/* Action CTAs */}
           <div className="mt-8 flex flex-col sm:flex-row items-center gap-3">
             <Link
-              href="/politico/9912/dossie"
+              href="/"
               className="btn btn--primary w-full sm:w-auto flex-1 justify-center py-2.5 text-xs font-bold shadow-md"
             >
-              Ver Dossiê Pericial Oficial (Pro)
+              Começar a Explorar o Eletto Pro
             </Link>
             <Link
               href="/grafo"

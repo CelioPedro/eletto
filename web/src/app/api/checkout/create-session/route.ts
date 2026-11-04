@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { stripe, PLANS_CONFIG } from "@/lib/stripe";
+import { createPreference, PlanType } from "@/lib/mercadopago";
 import { getSessionUser } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
@@ -13,42 +15,31 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const planType = body.planType === "annual" ? "pro_annual" : body.planType === "dossier" ? "dossier_single" : "pro_monthly";
-    const plan = PLANS_CONFIG[planType];
+    const planType: PlanType =
+      body.planType === "annual"
+        ? "pro_annual"
+        : body.planType === "dossier"
+        ? "dossier_single"
+        : "pro_monthly";
 
-    const origin = req.headers.get("origin") || req.headers.get("referer") || "http://localhost:3000";
+    const host = req.headers.get("host") || "eletto.163.176.60.109.sslip.io";
+    const proto =
+      req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+    const origin = `${proto}://${host}`;
 
-    const session = await stripe.checkout.sessions.create({
-      line_items: [
-        {
-          price_data: {
-            currency: "brl",
-            product_data: {
-              name: plan.name,
-              description: plan.description,
-            },
-            unit_amount: plan.amountCents,
-          },
-          quantity: 1,
-        },
-      ],
-      mode: "payment",
-      customer_email: user.email,
-      client_reference_id: user.id.toString(),
-      metadata: {
-        userId: user.id.toString(),
-        planType: planType,
-        userEmail: user.email,
-      },
-      success_url: `${origin}/checkout/sucesso?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/planos`,
+    const preference = await createPreference({
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      planType,
+      origin,
     });
 
-    return NextResponse.json({ ok: true, url: session.url });
+    return NextResponse.json({ ok: true, url: preference.init_point });
   } catch (err: unknown) {
-    console.error("Erro ao criar sessão de checkout no Stripe:", err);
+    console.error("Erro ao criar sessão de checkout no Mercado Pago:", err);
     return NextResponse.json(
-      { error: (err as Error).message || "Erro interno ao iniciar pagamento no Stripe." },
+      { error: (err as Error).message || "Erro interno ao iniciar pagamento no Mercado Pago." },
       { status: 500 }
     );
   }

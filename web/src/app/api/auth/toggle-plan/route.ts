@@ -9,6 +9,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Faça login primeiro." }, { status: 401 });
     }
 
+    if (user.role !== "admin") {
+      return NextResponse.json(
+        { error: "Apenas administradores podem alternar o plano manualmente." },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const nextPlan = body.plan ?? (user.plan === "pro" ? "free" : "pro");
 

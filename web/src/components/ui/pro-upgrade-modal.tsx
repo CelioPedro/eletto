@@ -138,7 +138,7 @@ export function ProUpgradeModal({
           </div>
 
           <p className="mt-3 text-center font-mono text-[10px] text-[var(--muted-2)]">
-            Sem fidelidade no plano mensal. Emissão de NF contra CNPJ ou CPF.
+            Sem fidelidade no plano mensal. Aceitamos Cartão de Crédito, PIX e Faturamento contra CNPJ da banca.
           </p>
         </div>
       </div>

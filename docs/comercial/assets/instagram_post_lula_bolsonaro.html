@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      width: 1080px;
+      height: 1350px;
+      background-color: #060911;
+      color: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 56px 54px;
+      position: relative;
+    }
+
+    .bg-glow {
+      position: absolute;
+      top: -150px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 900px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(29, 99, 255, 0.16) 0%, rgba(6, 9, 17, 0) 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .grid-lines {
+      position: absolute;
+      inset: 0;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 60px 60px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .content-layer {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      justify-content: space-between;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .logo-title {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      color: #FFFFFF;
+      display: flex;
+      align-items: baseline;
+      gap: 2px;
+    }
+
+    .logo-ai {
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 800;
+      color: #1D63FF;
+    }
+
+    .logo-sub {
+      font-family: monospace;
+      font-size: 11px;
+      color: #64748B;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    .header-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      background: rgba(29, 99, 255, 0.1);
+      border: 1px solid rgba(29, 99, 255, 0.3);
+      border-radius: 9999px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #93C5FD;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .badge-dot {
+      width: 7px;
+      height: 7px;
+      background: #1D63FF;
+      border-radius: 2px;
+    }
+
+    .editorial {
+      margin-top: 24px;
+      margin-bottom: 24px;
+    }
+
+    .tag-category {
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: #38BDF8;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .headline {
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: #FFFFFF;
+      text-wrap: balance;
+    }
+
+    .headline-highlight {
+      color: #60A5FA;
+    }
+
+    .deck {
+      margin-top: 10px;
+      font-size: 16px;
+      line-height: 1.45;
+      color: #94A3B8;
+      max-width: 900px;
+    }
+
+    .ui-wrapper {
+      background: #0B0F19;
+      border: 1px solid #1E293B;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 
+        0 25px 60px -15px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(29, 99, 255, 0.2);
+      position: relative;
+    }
+
+    .window-bar {
+      height: 36px;
+      background: #0D1322;
+      border-bottom: 1px solid #1E293B;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+    }
+
+    .window-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+    }
+    .dot-red { background: #EF4444; }
+    .dot-yellow { background: #F59E0B; }
+    .dot-green { background: #10B981; }
+
+    .window-url {
+      font-family: monospace;
+      font-size: 11px;
+      color: #64748B;
+      background: #060911;
+      padding: 3px 18px;
+      border-radius: 6px;
+      border: 1px solid #1E293B;
+    }
+
+    .window-tag {
+      font-family: monospace;
+      font-size: 10px;
+      color: #38BDF8;
+      letter-spacing: 0.05em;
+    }
+
+    .ui-screenshot {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .insight-card {
+      margin-top: 20px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid #1E293B;
+      border-left: 4px solid #1D63FF;
+      border-radius: 8px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .insight-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .insight-icon {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: rgba(29, 99, 255, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #60A5FA;
+    }
+
+    .insight-text {
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: #CBD5E1;
+    }
+
+    .insight-text strong {
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .insight-badge {
+      flex-shrink: 0;
+      font-family: monospace;
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #F87171;
+      font-weight: 700;
+    }
+
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid #1E293B;
+      padding-top: 18px;
+      margin-top: 14px;
+    }
+
+    .footer-source {
+      font-size: 11.5px;
+      color: #64748B;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-cta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #38BDF8;
+    }
+
+    .footer-cta span {
+      background: #1D63FF;
+      color: #FFFFFF;
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="grid-lines"></div>
+
+  <div class="content-layer">
+    <header class="header">
+      <div class="logo-box">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2.5L20.5 7.4V17.1L12 22L3.5 17.1V7.4L12 2.5Z" stroke="#1D63FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 12.3V2.5" stroke="#1D63FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 12.3L20.5 17.1" stroke="#1D63FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 12.3L3.5 17.1" stroke="#1D63FF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M12 2.5L20.5 7.4L12 12.3L3.5 7.4L12 2.5Z" fill="#1D63FF" fill-opacity="0.25"/>
+          <circle cx="12" cy="12.3" r="1.5" fill="#FFFFFF"/>
+        </svg>
+        <div class="logo-text">
+          <div class="logo-title">eletto<span class="logo-ai">AI</span></div>
+          <div class="logo-sub">inteligência eleitoral</div>
+        </div>
+      </div>
+
+      <div class="header-badge">
+        <span class="badge-dot"></span>
+        DADOS OFICIAIS TSE · AUDITORIA PÚBLICA
+      </div>
+    </header>
+
+    <div class="editorial">
+      <div class="tag-category">■ CONFRONTO NACIONAL · PRESIDÊNCIA DA REPÚBLICA</div>
+      <h1 class="headline">
+        Lula vs. Bolsonaro: <span class="headline-highlight">O raio-x de R$ 385 mi</span> em receitas declaradas.
+      </h1>
+      <p class="deck">
+        Auditoria pericial de 5 eleições revela disparidade na dependência do Fundo Eleitoral, evolução de bens e 1.075 sinais de compliance em registro oficial.
+      </p>
+    </div>
+
+    <div class="ui-wrapper">
+      <div class="window-bar">
+        <div class="window-dots">
+          <span class="dot dot-red"></span>
+          <span class="dot dot-yellow"></span>
+          <span class="dot dot-green"></span>
+        </div>
+        <div class="window-url">eletto.app/comparador?c1=522047&c2=24156</div>
+        <div class="window-tag">SISTEMA ATIVO · PRO</div>
+      </div>
+      <img class="ui-screenshot" src="lula_bolsonaro_scoreboard_clean.png" alt="Interface Real do Eletto Comparador Lula vs Bolsonaro">
+    </div>
+
+    <div class="insight-card">
+      <div class="insight-left">
+        <div class="insight-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+        <div class="insight-text">
+          <strong>Topologia em Rede:</strong> A plataforma localizou <strong>1 doador pessoa física em comum</strong> e <strong>9 empresas fornecedoras compartilhadas</strong> no histórico de prestação de contas.
+        </div>
+      </div>
+      <div class="insight-badge">ALERTA FORENSE</div>
+    </div>
+
+    <footer class="footer">
+      <div class="footer-source">
+        Fonte: Repositório de Dados Eleitorais do TSE & RFB · Auditado via Eletto
+      </div>
+      <div class="footer-cta">
+        Consulte qualquer político <span>eletto.app</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

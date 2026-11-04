@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/auth/auth-context";
+import { TransparentCheckoutModal } from "@/components/checkout/transparent-checkout-modal";
 
 type BillingCycle = "monthly" | "annual";
 
@@ -10,6 +11,7 @@ export function PricingTable() {
   const { user, openAuthModal, togglePlan } = useAuth();
   const [cycle, setCycle] = useState<BillingCycle>("annual");
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
+  const [transparentModalOpen, setTransparentModalOpen] = useState(false);
   const [checkoutModal, setCheckoutModal] = useState<{
     open: boolean;
     planName: string;
@@ -24,7 +26,7 @@ export function PricingTable() {
   const isPro = user?.plan === "pro" || user?.plan === "escritorio";
   const [loadingCheckout, setLoadingCheckout] = useState(false);
 
-  const handleStartStripeCheckout = async (planType: "monthly" | "annual") => {
+  const handleStartCheckout = async (planType: "monthly" | "annual") => {
     if (!user) {
       openAuthModal("register");
       return;
@@ -41,7 +43,7 @@ export function PricingTable() {
       if (res.ok && data.url) {
         window.location.href = data.url;
       } else {
-        alert(data.error || "Erro ao iniciar o checkout do Stripe.");
+        alert(data.error || "Erro ao iniciar o checkout do Mercado Pago.");
         setLoadingCheckout(false);
       }
     } catch (err: unknown) {
@@ -283,18 +285,40 @@ export function PricingTable() {
                 <span>★ Seu Plano Atual (Ativo)</span>
               </div>
             ) : (
-              <button
-                type="button"
-                disabled={loadingCheckout}
-                onClick={() => handleStartStripeCheckout(isAnnual ? "annual" : "monthly")}
-                className="btn btn--primary flex w-full items-center justify-center py-2.5 text-xs font-bold cursor-pointer shadow-md"
-              >
-                {loadingCheckout
-                  ? "Conectando ao Stripe..."
-                  : user
-                  ? "Assinar com Stripe (Cartão)"
-                  : "Criar Conta & Assinar com Stripe"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      openAuthModal("register");
+                      return;
+                    }
+                    setTransparentModalOpen(true);
+                  }}
+                  className="btn btn--primary flex w-full items-center justify-center py-2.5 text-xs font-bold cursor-pointer shadow-md"
+                >
+                  {user
+                    ? "Assinar Pro (PIX Instantâneo ou Cartão)"
+                    : "Criar Conta & Assinar Pro"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!user) {
+                      openAuthModal("register");
+                      return;
+                    }
+                    setTransparentModalOpen(true);
+                  }}
+                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--border-1)] bg-[var(--surface)] hover:bg-[var(--hover)] py-2 text-xs font-semibold text-[var(--fg-1)] transition-colors cursor-pointer"
+                >
+                  <span>Faturar para Escritório / PIX (NF)</span>
+                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-500">
+                    PIX
+                  </span>
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -568,28 +592,36 @@ export function PricingTable() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (!isPro) {
+                if (user?.role === "admin" && !isPro) {
                   await togglePlan();
+                  alert(`Acesso Pro ativado com sucesso em modo de demonstração (Admin).`);
+                  closeCheckout();
+                  return;
                 }
                 alert(
-                  `Parabéns ${user?.name || ""}! Sua assinatura do ${checkoutModal.planName} foi ativada com sucesso. Você agora tem acesso Pro com dossiês oficiais ilimitados.`
+                  `Solicitação enviada com sucesso! O diretório de contas entrará em contato via WhatsApp/Email para envio da Nota Fiscal e liberação do acesso da banca.`
                 );
                 closeCheckout();
               }}
               className="mt-5 space-y-4 text-xs"
             >
-              <div>
-                <label className="block font-medium text-[var(--muted-2)]">
-                  Valor Selecionado:
-                </label>
-                <div className="mt-1 font-mono text-base font-bold text-[var(--fg-1)]">
-                  {checkoutModal.price}
+              <div className="rounded-lg border border-[var(--border-2)] bg-[var(--surface)] p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-mono text-[10px] uppercase text-[var(--muted-2)]">Valor do Plano:</span>
+                    <div className="font-mono text-base font-bold text-[var(--fg-1)]">
+                      {checkoutModal.price}
+                    </div>
+                  </div>
+                  <span className="rounded bg-emerald-500/15 px-2 py-1 font-mono text-[10px] font-bold text-emerald-500">
+                    Boleto / PIX / NF
+                  </span>
                 </div>
               </div>
 
               <div>
                 <label className="block font-medium text-[var(--fg-2)]">
-                  Seu Nome Completo:
+                  Nome do Advogado / Responsável:
                 </label>
                 <input
                   required
@@ -600,60 +632,82 @@ export function PricingTable() {
                 />
               </div>
 
-              <div>
-                <label className="block font-medium text-[var(--fg-2)]">
-                  Email Institucional / Profissional:
-                </label>
-                <input
-                  required
-                  type="email"
-                  defaultValue={user?.email || ""}
-                  placeholder="mariana@advocacia.com.br"
-                  className="mt-1 w-full rounded border border-[var(--border-1)] bg-[var(--surface)] px-3 py-2 text-[var(--fg-1)] outline-none focus:border-[var(--accent)]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-[var(--fg-2)]">
+                    Email Corporativo:
+                  </label>
+                  <input
+                    required
+                    type="email"
+                    defaultValue={user?.email || ""}
+                    placeholder="mariana@advocacia.com.br"
+                    className="mt-1 w-full rounded border border-[var(--border-1)] bg-[var(--surface)] px-3 py-2 text-[var(--fg-1)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-[var(--fg-2)]">
+                    WhatsApp para Ativação:
+                  </label>
+                  <input
+                    required
+                    type="tel"
+                    defaultValue={user?.phone || ""}
+                    placeholder="(11) 98765-4321"
+                    className="mt-1 w-full rounded border border-[var(--border-1)] bg-[var(--surface)] px-3 py-2 text-[var(--fg-1)] outline-none focus:border-[var(--accent)]"
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block font-medium text-[var(--fg-2)]">
-                  WhatsApp / Telefone para ativação:
-                </label>
-                <input
-                  required
-                  type="tel"
-                  defaultValue={user?.phone || ""}
-                  placeholder="(11) 98765-4321"
-                  className="mt-1 w-full rounded border border-[var(--border-1)] bg-[var(--surface)] px-3 py-2 text-[var(--fg-1)] outline-none focus:border-[var(--accent)]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-medium text-[var(--fg-2)]">
-                  Escritório / Organização (opcional):
+                  Escritório / CNPJ para Emissão de Nota Fiscal:
                 </label>
                 <input
                   type="text"
                   defaultValue={user?.organization || ""}
-                  placeholder="Silva & Associados Eleitoral"
+                  placeholder="Silva & Menezes Advogados Associados (00.000.000/0001-00)"
                   className="mt-1 w-full rounded border border-[var(--border-1)] bg-[var(--surface)] px-3 py-2 text-[var(--fg-1)] outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
-              <div className="pt-2">
+              <div className="pt-2 flex flex-col gap-2">
                 <button
                   type="submit"
-                  className="btn btn--primary w-full justify-center py-2.5 font-bold cursor-pointer"
+                  className="btn btn--primary w-full justify-center py-2.5 font-bold cursor-pointer shadow-md"
                 >
-                  Confirmar e Ativar Acesso Pro Imediato
+                  Solicitar Faturamento & Chave de Ativação
                 </button>
+
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Olá! Gostaria de falar com o diretor de contas do Eletto para assinar o plano ${checkoutModal.planName} (${checkoutModal.price}) via PIX/Faturamento do meu escritório.`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full flex items-center justify-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 py-2 font-sans text-xs font-semibold text-emerald-600 dark:text-emerald-400 transition-colors"
+                  style={{ textDecoration: "none" }}
+                >
+                  <span>Chamar no WhatsApp Direto (Atendimento Imediato)</span>
+                  <span>→</span>
+                </a>
               </div>
 
               <p className="text-center font-mono text-[10px] text-[var(--muted-2)]">
-                Emissão de Nota Fiscal contra CNPJ ou CPF disponível no faturamento.
+                Nota fiscal eletrônica (NFS-e) emitida contra CNPJ da banca ou CPF do patrono.
               </p>
             </form>
           </div>
         </div>
       ) : null}
+      {/* Transparent Checkout Modal (PIX Instantâneo / Cartão / Faturamento) */}
+      <TransparentCheckoutModal
+        open={transparentModalOpen}
+        onClose={() => setTransparentModalOpen(false)}
+        planType={isAnnual ? "annual" : "monthly"}
+        planName="Eletto Perito & Jurídico Pro"
+        priceFormatted={isAnnual ? "R$ 390/mês (R$ 4.680 anual com 20% off)" : "R$ 490/mês"}
+      />
     </div>
   );
 }

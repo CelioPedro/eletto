@@ -2,6 +2,8 @@
 
 import { useState, useId } from "react";
 import Link from "next/link";
+import { useAuth } from "@/components/auth/auth-context";
+import { ProUpgradeModal } from "@/components/ui/pro-upgrade-modal";
 import { formatBRL, formatCpf, formatCnpj, formatCpfCnpj } from "@/lib/format";
 import type { Candidacy, Signal, ParliamentaryEarmark, SupplierPartnerRow } from "@/lib/queries";
 
@@ -52,6 +54,10 @@ export function LegalDraftWorkbench({
   protocolId,
   generatedDate,
 }: LegalDraftWorkbenchProps) {
+  const { user, openAuthModal, refreshUser } = useAuth();
+  const [proModalOpen, setProModalOpen] = useState(false);
+  const isPro = user?.plan === "pro" || user?.plan === "escritorio";
+
   const [pieceType, setPieceType] = useState<PieceType>("representacao_30a");
   const [advogadoNome, setAdvogadoNome] = useState("Dra. Mariana Menezes");
   const [advogadoOab, setAdvogadoOab] = useState("OAB/SP 412.980");
@@ -82,6 +88,16 @@ export function LegalDraftWorkbench({
   } | null>(null);
 
   async function handleGenerateWithAi() {
+    if (!user) {
+      openAuthModal("login");
+      return;
+    }
+
+    if (!isPro && user.credits <= 0) {
+      setProModalOpen(true);
+      return;
+    }
+
     setIsLoadingAi(true);
     setAiError(null);
     try {
@@ -128,11 +144,27 @@ export function LegalDraftWorkbench({
           tone,
         }),
       });
+
       const data = await res.json();
+
+      if (data.requiresAuth) {
+        openAuthModal("login");
+        return;
+      }
+
+      if (data.requiresPro) {
+        setProModalOpen(true);
+        return;
+      }
+
       if (!data.success || !data.draft) {
         throw new Error(data.error || "Falha ao gerar redação jurídica com IA");
       }
+
       setAiDraft(data.draft);
+      if (refreshUser) {
+        await refreshUser();
+      }
     } catch (err: any) {
       setAiError(err.message || "Erro na conexão com Gemini");
     } finally {
@@ -495,6 +527,25 @@ export function LegalDraftWorkbench({
                   </>
                 )}
               </button>
+
+              <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] text-[var(--muted-2)]">
+                <span>Cota IA Jurídica:</span>
+                {!user ? (
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal("login")}
+                    className="text-[#1D63FF] dark:text-[#8BB4FF] underline font-medium cursor-pointer"
+                  >
+                    Entrar (3 Grátis)
+                  </button>
+                ) : isPro ? (
+                  <span className="text-emerald-500 font-bold">Pro (Ilimitado)</span>
+                ) : (
+                  <span className={user.credits > 0 ? "text-amber-500 font-bold" : "text-rose-500 font-bold"}>
+                    {user.credits} de 3 restantes
+                  </span>
+                )}
+              </div>
 
               {aiError ? (
                 <div className="mt-2 text-[11px] text-rose-400 leading-tight">
@@ -871,6 +922,20 @@ export function LegalDraftWorkbench({
           </article>
         </main>
       </div>
+
+      <ProUpgradeModal
+        open={proModalOpen}
+        onClose={() => setProModalOpen(false)}
+        featureTitle="Redação Jurídica Contenciosa com IA Ilimitada"
+        featureDescription="Você utilizou sua cota de 3 minutas demonstrativas. Assine o Plano Pro para redigir representações eleitorais (Art. 30-A), notícias-crime e AIJEs ilimitadas com base nos dados periciais do TSE."
+        samplePreview="Geração de fundamentação com doutrina eleitoral, subsunção fática e rol de pedidos cautelares para PJe."
+        benefits={[
+          "Geração ilimitada de minutas jurídicas com Gemini 2.5 Flash",
+          "Dossiês periciais sem marca d'água com validação criptográfica SHA-256",
+          "Personalização completa do timbre da banca de advocacia e número da OAB",
+          "Exportação massiva de doações, despesas e bens em planilhas Excel/CSV",
+        ]}
+      />
     </div>
   );
 }

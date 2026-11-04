@@ -20,6 +20,7 @@ type AuthContextType = {
   }) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   togglePlan: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -136,6 +137,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         togglePlan,
+        refreshUser,
       }}
     >
       {children}

@@ -66,14 +66,16 @@ export function DossierContainer({
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={togglePlan}
-                className="font-mono text-[11px] underline text-amber-700 dark:text-amber-400 hover:opacity-80 cursor-pointer"
-                title="Ativar Pro para testar sem custo"
-              >
-                [⚡ Testar como Pro]
-              </button>
+              {user?.role === "admin" && (
+                <button
+                  type="button"
+                  onClick={togglePlan}
+                  className="font-mono text-[11px] underline text-amber-700 dark:text-amber-400 hover:opacity-80 cursor-pointer"
+                  title="Ativar Pro para testar (Admin)"
+                >
+                  [⚡ Testar como Pro]
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => (user ? setProModalOpen(true) : openAuthModal("register"))}
@@ -91,14 +93,16 @@ export function DossierContainer({
                 <strong>Acesso Pro Ativo:</strong> Laudo pericial com fé pública e validade para instrução judicial. Marca d&apos;água removida.
               </span>
             </div>
-            <button
-              type="button"
-              onClick={togglePlan}
-              className="font-mono text-[11px] underline text-blue-600 dark:text-blue-300 hover:opacity-80 cursor-pointer"
-              title="Alternar de volta para Free"
-            >
-              [⚡ Voltar para Free]
-            </button>
+            {user?.role === "admin" && (
+              <button
+                type="button"
+                onClick={togglePlan}
+                className="font-mono text-[11px] underline text-blue-600 dark:text-blue-300 hover:opacity-80 cursor-pointer"
+                title="Alternar de volta para Free (Admin)"
+              >
+                [⚡ Voltar para Free]
+              </button>
+            )}
           </div>
         )}
 

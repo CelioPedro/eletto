@@ -170,19 +170,21 @@ export function SidebarUserProfile({ collapsed = false }: { collapsed?: boolean 
               </div>
             </div>
 
-            <div className="border-t border-dashed border-[var(--border-1)] pt-2 mb-2.5">
-              <button
-                type="button"
-                onClick={async () => {
-                  await togglePlan();
-                  setDropdownOpen(false);
-                }}
-                className="w-full text-left px-2 py-1.5 text-[11px] font-medium text-[var(--accent-2)] hover:bg-[var(--hover)] rounded-lg transition-colors cursor-pointer flex items-center justify-between"
-              >
-                <span>Alternar Modo (Free ↔ Pro)</span>
-                <span className="text-[10px] opacity-70">⚡ Testar</span>
-              </button>
-            </div>
+            {user?.role === "admin" && (
+              <div className="border-t border-dashed border-[var(--border-1)] pt-2 mb-2.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await togglePlan();
+                    setDropdownOpen(false);
+                  }}
+                  className="w-full text-left px-2 py-1.5 text-[11px] font-medium text-[var(--accent-2)] hover:bg-[var(--hover)] rounded-lg transition-colors cursor-pointer flex items-center justify-between"
+                >
+                  <span>Alternar Modo (Free ↔ Pro)</span>
+                  <span className="text-[10px] opacity-70">⚡ Admin</span>
+                </button>
+              </div>
+            )}
 
             {!isPro ? (
               <div className="mb-2">
@@ -296,20 +298,22 @@ export function SidebarUserProfile({ collapsed = false }: { collapsed?: boolean 
             ) : null}
           </div>
 
-          {/* Dev/Demo Quick Switcher */}
-          <div className="border-t border-dashed border-[var(--border-1)] pt-2 mb-2.5">
-            <button
-              type="button"
-              onClick={async () => {
-                await togglePlan();
-                setDropdownOpen(false);
-              }}
-              className="w-full text-left px-2 py-1.5 text-[11px] font-medium text-[var(--accent-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center justify-between"
-            >
-              <span>Alternar Modo (Free ↔ Pro)</span>
-              <span className="text-[10px] opacity-70">⚡ Testar</span>
-            </button>
-          </div>
+          {/* Dev/Demo Quick Switcher (Admin Only) */}
+          {user?.role === "admin" && (
+            <div className="border-t border-dashed border-[var(--border-1)] pt-2 mb-2.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  await togglePlan();
+                  setDropdownOpen(false);
+                }}
+                className="w-full text-left px-2 py-1.5 text-[11px] font-medium text-[var(--accent-2)] hover:bg-[var(--hover)] transition-colors cursor-pointer flex items-center justify-between"
+              >
+                <span>Alternar Modo (Free ↔ Pro)</span>
+                <span className="text-[10px] opacity-70">⚡ Admin</span>
+              </button>
+            </div>
+          )}
 
           {!isPro ? (
             <div className="mb-2">
