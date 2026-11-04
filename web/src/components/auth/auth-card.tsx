@@ -93,43 +93,54 @@ export function AuthCard({
       onClick={(e) => e.stopPropagation()}
     >
       {/* Top Header */}
-      <div className="flex items-center justify-between">
-        <div
-          className="flex items-center gap-2 cursor-pointer select-none"
-          onClick={() => setDevClicks((prev) => prev + 1)}
-          title="Eletto Inteligência Forense"
-        >
-          <ElettoLogo size="default" href={isModal ? undefined : "/"} />
-        </div>
-
-        {isModal && onClose ? (
-          <button
-            type="button"
-            onClick={onClose}
-            className="size-8 rounded-lg flex items-center justify-center text-[var(--muted-2)] hover:text-[var(--fg-1)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
-            aria-label="Fechar"
+      {isModal ? (
+        <div className="flex items-center justify-between mb-2">
+          <div
+            className="flex items-center gap-2 cursor-pointer select-none"
+            onClick={() => setDevClicks((prev) => prev + 1)}
+            title="Eletto Inteligência Forense"
           >
-            <X className="size-4" />
-          </button>
-        ) : (
-          <span className="rounded bg-[var(--accent)]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-2)]">
-            FÉ PÚBLICA
-          </span>
-        )}
-      </div>
+            <ElettoLogo size="default" />
+          </div>
 
-      <div className="mt-4">
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="size-8 rounded-lg flex items-center justify-center text-[var(--muted-2)] hover:text-[var(--fg-1)] hover:bg-[var(--surface)] transition-colors cursor-pointer"
+              aria-label="Fechar"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="flex items-center justify-between mb-2">
+          <span
+            className="cursor-pointer select-none rounded bg-[var(--accent)]/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-2)] border border-[var(--accent)]/20"
+            onClick={() => setDevClicks((prev) => prev + 1)}
+            title="Certificação com Fé Pública (Clique 3x para atalhos de teste)"
+          >
+            CHANCELA COM FÉ PÚBLICA
+          </span>
+          <span className="font-mono text-[10.5px] text-[var(--muted-2)]">
+            {mode === "login" ? "ACESSO RESTRITO" : "NOVO REGISTRO"}
+          </span>
+        </div>
+      )}
+
+      <div>
         <h3 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[var(--fg-1)]">
           {mode === "login" ? "Acesse sua conta Eletto" : "Criar credencial profissional"}
         </h3>
         <p className="mt-1 text-xs text-[var(--muted)] leading-relaxed">
           {mode === "login"
             ? "Entre para acessar auditorias de contas, laudos periciais e peças contenciosas."
-            : "Cadastre-se gratuitamente para consultar patrimônios e testar redações com IA."}
+            : "Cadastre-se para consultar patrimônios e emitir minutas jurídicas com IA."}
         </p>
       </div>
 
-      {/* Segmented Pill Switcher (Matches Plans page and Transparent Checkout) */}
+      {/* Segmented Pill Switcher - Neutral elevated pill */}
       <div className="mt-5 rounded-xl bg-[var(--surface)] p-1 border border-[var(--border-1)] grid grid-cols-2 gap-1 text-xs font-semibold">
         <button
           type="button"
@@ -139,7 +150,7 @@ export function AuthCard({
           }}
           className={`py-2 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
             mode === "login"
-              ? "bg-[var(--accent)] text-white shadow-sm font-bold"
+              ? "bg-[var(--card-tone)] text-[var(--fg-1)] shadow-xs border border-[var(--border-2)] font-bold"
               : "text-[var(--muted)] hover:text-[var(--fg-1)]"
           }`}
         >
@@ -154,7 +165,7 @@ export function AuthCard({
           }}
           className={`py-2 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
             mode === "register"
-              ? "bg-[var(--accent)] text-white shadow-sm font-bold"
+              ? "bg-[var(--card-tone)] text-[var(--fg-1)] shadow-xs border border-[var(--border-2)] font-bold"
               : "text-[var(--muted)] hover:text-[var(--fg-1)]"
           }`}
         >
