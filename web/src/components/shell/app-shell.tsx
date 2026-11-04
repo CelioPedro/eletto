@@ -13,7 +13,11 @@ import { Footer } from "./footer";
 
 export function AppShell({ counts, children }: { counts: SidebarCounts; children: ReactNode }) {
   const pathname = usePathname();
-  const isFullScreenDoc = pathname?.includes("/dossie") || pathname?.includes("/peca-juridica");
+  const isFullScreenDoc =
+    pathname?.includes("/dossie") ||
+    pathname?.includes("/peca-juridica") ||
+    pathname === "/login" ||
+    pathname === "/cadastro";
 
   if (isFullScreenDoc) {
     return (
