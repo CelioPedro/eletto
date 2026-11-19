@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-10-11T22:05:19Z",
-  "collector_commit": "ca4de23fc643c026dea560521ae89b686c8ba565",
+  "generated_at": "2026-11-04T18:31:03Z",
+  "collector_commit": "9060d2a60ab874394612e5f7db36bb0c52f9bffa",
   "sources": [
     {
       "source": "TSE - consulta_cand",
@@ -334,6 +334,81 @@
           "filename": "bem_candidato_2026_BRASIL.csv",
           "sha256": "a713e664a4b5d8533e76eabc4b35b11b53736e5f0d06512a503b3a1fd6695e4d",
           "size_bytes": 19152413
+        }
+      ]
+    },
+    {
+      "source": "TSE - rede_social_candidato",
+      "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/rede_social_candidato_2018.zip",
+      "http_status": 200,
+      "accessed_at": "2026-11-04T18:29:56Z",
+      "payload_sha256": "27411dbc32074defd52cc2056ad41fb76a2d9a41d30aa1ac45c0b467b170ccd1",
+      "size_bytes": 642323,
+      "files": [
+        {
+          "filename": "rede_social_candidato_2018_BRASIL.csv",
+          "sha256": "0515605e5e477fedaa67657ae44bda53427d091588a6bef84939fc22d69c2ba5",
+          "size_bytes": 1891496
+        }
+      ]
+    },
+    {
+      "source": "TSE - rede_social_candidato",
+      "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/rede_social_candidato_2020.zip",
+      "http_status": 200,
+      "accessed_at": "2026-11-04T18:29:58Z",
+      "payload_sha256": "c9c47ec4c33900cd21f60b5f9a80c947b80156e6b1eb42a05ec87979b71c0ae2",
+      "size_bytes": 13412822,
+      "files": [
+        {
+          "filename": "rede_social_candidato_2020_BRASIL.csv",
+          "sha256": "d75cc1fc1dbe405fc5cd09386b2622cde0cb4a4142a0c0a64114486480e5705c",
+          "size_bytes": 46053669
+        }
+      ]
+    },
+    {
+      "source": "TSE - rede_social_candidato",
+      "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/rede_social_candidato_2022.zip",
+      "http_status": 200,
+      "accessed_at": "2026-11-04T18:30:29Z",
+      "payload_sha256": "415cca348a01bcb939eb4588be72a36ccd1aaea88b88c76b6a2b4402021784b6",
+      "size_bytes": 1908895,
+      "files": [
+        {
+          "filename": "rede_social_candidato_2022_BRASIL.csv",
+          "sha256": "3d96f1a7c4a2b1e6d540a6c5cb950ac255858ec5a9f981e8507c89f38c589927",
+          "size_bytes": 6966516
+        }
+      ]
+    },
+    {
+      "source": "TSE - rede_social_candidato",
+      "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/rede_social_candidato_2024.zip",
+      "http_status": 200,
+      "accessed_at": "2026-11-04T18:30:32Z",
+      "payload_sha256": "c5a67bf5acad6a1d9816d65189328f0547f0d7389cd1425d9e5cdb7c27fec3b1",
+      "size_bytes": 20192630,
+      "files": [
+        {
+          "filename": "rede_social_candidato_2024_BRASIL.csv",
+          "sha256": "746aa6a84219b49846dae1c9e42f7b1a9be59fc6c7ad1e8426f6c7bf3e160e1d",
+          "size_bytes": 66334992
+        }
+      ]
+    },
+    {
+      "source": "TSE - rede_social_candidato",
+      "url": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand/rede_social_candidato_2026.zip",
+      "http_status": 200,
+      "accessed_at": "2026-11-04T18:30:59Z",
+      "payload_sha256": "e8d983badd645d350c6f8df7c0b37ce5a5ac602d1c757f2699b5ee495957daa7",
+      "size_bytes": 3001785,
+      "files": [
+        {
+          "filename": "rede_social_candidato_2026_BRASIL.csv",
+          "sha256": "dad253cc50a8d18de5cb1ae3d03cd82bc494465b01c03b1fc88a52fbfeb3500a",
+          "size_bytes": 9934616
         }
       ]
     }

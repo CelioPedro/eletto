@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
         ? "dossier_single"
         : "pro_monthly";
 
-    const host = req.headers.get("host") || "eletto.163.176.60.109.sslip.io";
+    const host = req.headers.get("host") || "eletto-pro.163.176.60.109.sslip.io";
     const proto =
       req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
     const origin = `${proto}://${host}`;

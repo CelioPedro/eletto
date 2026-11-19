@@ -1,0 +1,45 @@
+{
+  "years": {
+    "2018": {
+      "collection_id": 20,
+      "new_urls": 12424,
+      "rows": 12470
+    },
+    "2020": {
+      "collection_id": 21,
+      "new_urls": 316498,
+      "rows": 317548
+    },
+    "2022": {
+      "collection_id": 22,
+      "new_urls": 44656,
+      "rows": 44931
+    },
+    "2024": {
+      "collection_id": 23,
+      "new_urls": 412636,
+      "rows": 413780
+    },
+    "2026": {
+      "collection_id": 24,
+      "new_urls": 62649,
+      "rows": 63250
+    }
+  },
+  "urls": 848863,
+  "candidacies": 445358,
+  "linked_to_person": 846562,
+  "by_platform": {
+    "facebook": 368075,
+    "instagram": 294702,
+    "other": 86412,
+    "website": 37454,
+    "tiktok": 23197,
+    "youtube": 14420,
+    "x": 13247,
+    "whatsapp": 6036,
+    "linkedin": 2898,
+    "kwai": 1873,
+    "telegram": 549
+  }
+}
