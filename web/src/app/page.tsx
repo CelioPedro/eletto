@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shell/shell-context";
 import { YearSelect } from "@/components/ui/year-select";
 import { CtaSearchButton } from "@/components/cta-search-button";
 import { getHomeStats } from "@/lib/stats";
-import { getExpenseYears } from "@/lib/queries";
+import { getExpenseYears, getTopSuppliers } from "@/lib/queries";
 import { formatBRL, formatCompactBRL } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const expenseYears = await getExpenseYears();
   const year = Number.isInteger(anoParam) && expenseYears.includes(anoParam) ? anoParam : undefined;
 
-  const stats = await getHomeStats(year);
+  const [stats, initialSuppliers] = await Promise.all([
+    getHomeStats(year),
+    getTopSuppliers(year ?? 2026, 10),
+  ]);
 
   const heroStats = [
     {
@@ -387,7 +390,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
       {/* Maiores Fornecedores */}
       <div className="animate-in" style={{ animationDelay: "180ms" }}>
-        <TopSuppliers years={expenseYears} initialYear={year} />
+        <TopSuppliers years={expenseYears} initialYear={year} initialSuppliers={initialSuppliers} />
       </div>
 
       {/* SEÇÃO 4: CTA Centrado com Dot Matrix */}

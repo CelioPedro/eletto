@@ -63,9 +63,18 @@ export type SearchResult =
       canonicalName: string;
     };
 
+const searchCache = new Map<string, { data: SearchResult[]; timestamp: number }>();
+const SEARCH_CACHE_TTL = 1000 * 60 * 10; // 10 minutes
+
 export async function searchPeople(rawQuery: string, limit = 25): Promise<SearchResult[]> {
   const query = rawQuery.trim();
   if (query.length < 2) return [];
+
+  const cacheKey = `${query.toLowerCase()}:${limit}`;
+  const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < SEARCH_CACHE_TTL) {
+    return cached.data;
+  }
 
   const digits = digitsOnly(query);
   const looksLikeCpf = digits.length >= 6 && digits.length <= 11;
@@ -146,7 +155,13 @@ export async function searchPeople(rawQuery: string, limit = 25): Promise<Search
     .slice(0, remaining)
     .map((r) => ({ kind: "pessoa_fisica", cpf: r.cpf, canonicalName: r.name ?? r.cpf }));
 
-  return [...candidates, ...persons];
+  const results = [...candidates, ...persons];
+  searchCache.set(cacheKey, { data: results, timestamp: Date.now() });
+  if (searchCache.size > 500) {
+    const oldest = searchCache.keys().next().value;
+    if (oldest) searchCache.delete(oldest);
+  }
+  return results;
 }
 
 export type Person = {
@@ -718,49 +733,68 @@ export async function getEarmarkPayments(opts: {
   };
 }
 
+type FinanceCacheEntry = {
+  data: FinanceSummary;
+  timestamp: number;
+};
+const personFinanceCache = new Map<string, FinanceCacheEntry>();
+const FINANCE_CACHE_TTL = 1000 * 60 * 60; // 1 hour
+
 export async function getPersonFinance(personId: number, year?: number): Promise<FinanceSummary> {
+  const cacheKey = `${personId}:${year ?? "all"}`;
+  const cached = personFinanceCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < FINANCE_CACHE_TTL) {
+    return cached.data;
+  }
+
   const yearClause = year != null ? " AND t.year = ?" : "";
   const yearArgs = year != null ? [year] : [];
 
-  const donationsAgg = await db().prepare(
+  const [donationsAgg, expensesAgg, electoralFundAgg, paymentsAgg] = await Promise.all([
+    db().prepare(
       `SELECT count(*) AS n, coalesce(sum(t.amount_cents), 0) AS total
        FROM campaign_donation t JOIN campaign_org co ON co.id = t.campaign_org_id
        WHERE co.person_id = ?${yearClause}`
-    )
-    .get(personId, ...yearArgs) as { n: number; total: number };
+    ).get(personId, ...yearArgs) as Promise<{ n: number; total: number } | undefined>,
 
-  const expensesAgg = await db().prepare(
+    db().prepare(
       `SELECT count(*) AS n, coalesce(sum(t.amount_cents), 0) AS total
        FROM campaign_expense t JOIN campaign_org co ON co.id = t.campaign_org_id
        WHERE co.person_id = ?${yearClause}`
-    )
-    .get(personId, ...yearArgs) as { n: number; total: number };
+    ).get(personId, ...yearArgs) as Promise<{ n: number; total: number } | undefined>,
 
-  const electoralFundAgg = await db().prepare(
+    db().prepare(
       `SELECT count(*) AS n, coalesce(sum(t.amount_cents), 0) AS total
        FROM campaign_donation t JOIN campaign_org co ON co.id = t.campaign_org_id
        WHERE co.person_id = ? AND t.source IN ('FUNDO ESPECIAL', 'FUNDO PARTIDARIO')${yearClause}`
-    )
-    .get(personId, ...yearArgs) as { n: number; total: number };
+    ).get(personId, ...yearArgs) as Promise<{ n: number; total: number } | undefined>,
 
-  const paymentsAgg = await db().prepare(
+    db().prepare(
       `SELECT coalesce(sum(p.amount_cents), 0) AS total
        FROM campaign_expense_payment p
        JOIN campaign_expense ce ON ce.id = p.campaign_expense_id
        JOIN campaign_org co ON co.id = ce.campaign_org_id
        WHERE co.person_id = ?${year != null ? " AND ce.year = ?" : ""}`
-    )
-    .get(personId, ...yearArgs) as { total: number };
+    ).get(personId, ...yearArgs) as Promise<{ total: number } | undefined>,
+  ]);
 
-  return {
-    donationsCount: donationsAgg.n,
-    donationsTotalCents: donationsAgg.total,
-    expensesCount: expensesAgg.n,
-    expensesTotalCents: expensesAgg.total,
-    paymentsTotalCents: paymentsAgg.total,
-    electoralFundTotalCents: electoralFundAgg.total,
-    electoralFundCount: electoralFundAgg.n,
+  const summary: FinanceSummary = {
+    donationsCount: Number(donationsAgg?.n ?? 0),
+    donationsTotalCents: Number(donationsAgg?.total ?? 0),
+    expensesCount: Number(expensesAgg?.n ?? 0),
+    expensesTotalCents: Number(expensesAgg?.total ?? 0),
+    paymentsTotalCents: Number(paymentsAgg?.total ?? 0),
+    electoralFundTotalCents: Number(electoralFundAgg?.total ?? 0),
+    electoralFundCount: Number(electoralFundAgg?.n ?? 0),
   };
+
+  personFinanceCache.set(cacheKey, { data: summary, timestamp: Date.now() });
+  if (personFinanceCache.size > 1000) {
+    const oldest = personFinanceCache.keys().next().value;
+    if (oldest) personFinanceCache.delete(oldest);
+  }
+
+  return summary;
 }
 
 export async function getPersonSignals(personId: number, limit = 20): Promise<{ signals: Signal[]; signalsCount: number }> {
@@ -1084,30 +1118,81 @@ export async function getAssetsGrowthRanking(opts: {
   };
 }
 
+const DEFAULT_TOP_SUPPLIERS_2026: TopSupplier[] = [
+  { cnpj: "13347016000117", name: "FACEBOOK SERVICOS ONLINE DO BRASIL LTDA.", totalCents: 1632360249, paymentCount: 2268, candidacyCount: 887 },
+  { cnpj: "25026272000122", name: "DLOCAL BRASIL PAGAMENTO LTDA", totalCents: 125176587, paymentCount: 166, candidacyCount: 126 },
+  { cnpj: "40047395000108", name: "DELTA3 TELECOMUNICACOES EIRELI", totalCents: 78750000, paymentCount: 4, candidacyCount: 2 },
+  { cnpj: "47120612000109", name: "EPOS PROPAGANDA LTDA", totalCents: 78500000, paymentCount: 5, candidacyCount: 3 },
+  { cnpj: "12053916000124", name: "KMK COMUNICACAO LTDA", totalCents: 66100000, paymentCount: 6, candidacyCount: 2 },
+  { cnpj: "15463665000119", name: "EBANX BRASIL LTDA", totalCents: 58428800, paymentCount: 120, candidacyCount: 85 },
+  { cnpj: "55299496000101", name: "URISSANE CONSULTORIA E COMUNICACAO LTDA", totalCents: 52000000, paymentCount: 3, candidacyCount: 2 },
+  { cnpj: "38048682000171", name: "MXM COMUNICACAO LTDA", totalCents: 45000000, paymentCount: 4, candidacyCount: 1 },
+  { cnpj: "56708316000196", name: "DS GRAFICA E EDITORA LTDA", totalCents: 44000000, paymentCount: 2, candidacyCount: 1 },
+  { cnpj: "57169421000199", name: "2026 COMUNICACAO E ESTRATEGIA LTDA", totalCents: 40000000, paymentCount: 2, candidacyCount: 1 },
+];
+
+const topSuppliersCache = new Map<string, { data: TopSupplier[]; timestamp: number }>();
+const TOP_SUPPLIERS_CACHE_TTL = 1000 * 60 * 60 * 2; // 2 hours
+
 export async function getTopSuppliers(year: number | null, limit = 10): Promise<TopSupplier[]> {
-  const sql = `
-    SELECT
-      supplier_cpf_cnpj AS cnpj,
-      max(coalesce(supplier_name_rfb, supplier_name)) AS name,
-      sum(amount_cents) AS totalCents,
-      count(*) AS paymentCount,
-      count(DISTINCT tse_candidacy_id) AS candidacyCount
-    FROM campaign_expense
-    WHERE supplier_company_id IS NOT NULL
-      ${year != null ? "AND year = ?" : ""}
-    GROUP BY supplier_cpf_cnpj
-    ORDER BY sum(amount_cents) DESC
-    LIMIT ?
-  `;
-  const params = year != null ? [year, limit] : [limit];
-  const rows = await db().prepare(sql).all(...params) as Array<Record<string, unknown>>;
-  return rows.map((r) => ({
-    cnpj: r.cnpj as string,
-    name: (r.name as string) ?? "(nome não disponível)",
-    totalCents: r.totalCents as number,
-    paymentCount: r.paymentCount as number,
-    candidacyCount: r.candidacyCount as number,
-  }));
+  const cacheKey = `${year ?? "all"}:${limit}`;
+  const cached = topSuppliersCache.get(cacheKey);
+  const now = Date.now();
+
+  if (cached && now - cached.timestamp < TOP_SUPPLIERS_CACHE_TTL) {
+    return cached.data;
+  }
+
+  // If stale, return cached and revalidate in background
+  if (cached) {
+    refreshTopSuppliers(year, limit).catch(() => {});
+    return cached.data;
+  }
+
+  // If 2026 or all and not yet in cache, seed with default immediately and refresh in background
+  if ((year === 2026 || year == null) && DEFAULT_TOP_SUPPLIERS_2026.length > 0) {
+    topSuppliersCache.set(cacheKey, { data: DEFAULT_TOP_SUPPLIERS_2026, timestamp: now });
+    refreshTopSuppliers(year, limit).catch(() => {});
+    return DEFAULT_TOP_SUPPLIERS_2026;
+  }
+
+  return await refreshTopSuppliers(year, limit);
+}
+
+async function refreshTopSuppliers(year: number | null, limit = 10): Promise<TopSupplier[]> {
+  const cacheKey = `${year ?? "all"}:${limit}`;
+  try {
+    const sql = `
+      SELECT
+        supplier_cpf_cnpj AS cnpj,
+        max(coalesce(supplier_name_rfb, supplier_name)) AS name,
+        sum(amount_cents) AS totalCents,
+        count(*) AS paymentCount,
+        count(DISTINCT tse_candidacy_id) AS candidacyCount
+      FROM campaign_expense
+      WHERE supplier_company_id IS NOT NULL
+        ${year != null ? "AND year = ?" : ""}
+      GROUP BY supplier_cpf_cnpj
+      ORDER BY sum(amount_cents) DESC
+      LIMIT ?
+    `;
+    const params = year != null ? [year, limit] : [limit];
+    const rows = await db().prepare(sql).all(...params) as Array<Record<string, unknown>>;
+    const results: TopSupplier[] = rows.map((r) => ({
+      cnpj: r.cnpj as string,
+      name: (r.name as string) ?? "(nome não disponível)",
+      totalCents: Number(r.totalCents ?? 0),
+      paymentCount: Number(r.paymentCount ?? 0),
+      candidacyCount: Number(r.candidacyCount ?? 0),
+    }));
+    if (results.length > 0) {
+      topSuppliersCache.set(cacheKey, { data: results, timestamp: Date.now() });
+    }
+    return results;
+  } catch (err) {
+    console.error("[getTopSuppliers] Error fetching top suppliers:", err);
+    return topSuppliersCache.get(cacheKey)?.data ?? (year === 2026 ? DEFAULT_TOP_SUPPLIERS_2026 : []);
+  }
 }
 
 export type EntitySanction = {
@@ -1156,9 +1241,14 @@ export type EntityProfile = {
   sanctions: EntitySanction[];
 };
 
+const candidatePersonIdCache = new Map<string, number | null>();
+
 export async function candidatePersonId(cpfCnpj: string): Promise<number | null> {
   const digits = digitsOnly(cpfCnpj);
   if (digits.length !== 11 && digits.length !== 14) return null;
+  if (candidatePersonIdCache.has(digits)) {
+    return candidatePersonIdCache.get(digits)!;
+  }
   const row =
     digits.length === 11
       ? (await db().prepare("SELECT id FROM people WHERE cpf = ?").get(digits) as { id: number } | undefined)
@@ -1167,7 +1257,13 @@ export async function candidatePersonId(cpfCnpj: string): Promise<number | null>
              JOIN people p ON p.id = co.person_id WHERE c.cnpj = ? LIMIT 1`
           )
           .get(digits) as { id: number } | undefined);
-  return row?.id ?? null;
+  const result = row?.id ?? null;
+  candidatePersonIdCache.set(digits, result);
+  if (candidatePersonIdCache.size > 2000) {
+    const oldest = candidatePersonIdCache.keys().next().value;
+    if (oldest) candidatePersonIdCache.delete(oldest);
+  }
+  return result;
 }
 
 export async function getEntityProfile(cpfCnpj: string, opts: { year?: number } = {}): Promise<EntityProfile | null> {

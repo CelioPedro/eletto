@@ -39,13 +39,15 @@ export default async function PoliticoPage({ params, searchParams }: PageProps<"
   const financeYears = await getExpenseYears();
   const year = Number.isInteger(anoParam) && financeYears.includes(anoParam) ? anoParam : undefined;
 
-  const header = await getPersonHeader(personId);
+  const [header, photoUrl, photoProvenance, overviewFinance] = await Promise.all([
+    getPersonHeader(personId),
+    getPersonPhotoUrl(personId),
+    getPersonPhotoProvenance(personId),
+    getPersonFinance(personId, year),
+  ]);
   if (!header) notFound();
   const { person, latestCandidacy } = header;
-  const overviewFinance = await getPersonFinance(personId, year);
   const displayName = person.canonicalName ?? "(nome indisponível)";
-  const photoUrl = await getPersonPhotoUrl(personId);
-  const photoProvenance = photoUrl ? await getPersonPhotoProvenance(personId) : null;
 
   const candidateExportData = [
     {

@@ -6,32 +6,58 @@ import type { TopSupplier } from "@/lib/queries";
 import { formatBRL, formatCnpj } from "@/lib/format";
 import { Skeleton } from "./skeleton";
 
-export function TopSuppliers({ years, initialYear }: { years: number[]; initialYear?: number }) {
-  // Default to the latest year: the all-time ranking takes several seconds.
-  const [year, setYear] = useState<string>(
-    initialYear ? String(initialYear) : years[0] ? String(years[0]) : "all"
-  );
-  const [suppliers, setSuppliers] = useState<TopSupplier[]>([]);
-  const [loading, setLoading] = useState(true);
+export function TopSuppliers({
+  years,
+  initialYear,
+  initialSuppliers,
+}: {
+  years: number[];
+  initialYear?: number;
+  initialSuppliers?: TopSupplier[];
+}) {
+  const initialYearStr = initialYear ? String(initialYear) : years[0] ? String(years[0]) : "all";
+  const [year, setYear] = useState<string>(initialYearStr);
+  const [suppliers, setSuppliers] = useState<TopSupplier[]>(initialSuppliers ?? []);
+  const [loading, setLoading] = useState(!initialSuppliers || initialSuppliers.length === 0);
 
   useEffect(() => {
+    if (year === initialYearStr && initialSuppliers && initialSuppliers.length > 0) {
+      setSuppliers(initialSuppliers);
+      setLoading(false);
+      return;
+    }
+
     let cancelled = false;
-    const t = setTimeout(() => {
-      setLoading(true);
-      fetch(`/api/top-suppliers?year=${year}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (!cancelled) setSuppliers(data.suppliers ?? []);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }, 0);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+
+    setLoading(true);
+    fetch(`/api/top-suppliers?year=${year}`, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP error " + res.status);
+        return res.json();
+      })
+      .then((data) => {
+        if (!cancelled) {
+          setSuppliers(data.suppliers ?? []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && err.name !== "AbortError") {
+          console.warn("[TopSuppliers] Failed to load:", err);
+        }
+      })
+      .finally(() => {
+        clearTimeout(timeout);
+        if (!cancelled) setLoading(false);
+      });
+
     return () => {
       cancelled = true;
-      clearTimeout(t);
+      clearTimeout(timeout);
+      controller.abort();
     };
-  }, [year]);
+  }, [year, initialYearStr, initialSuppliers]);
 
   const max = suppliers.length > 0 ? suppliers[0].totalCents : 1;
 
