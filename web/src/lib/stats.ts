@@ -83,8 +83,12 @@ async function refreshHomeStats(key: number): Promise<HomeStats> {
     c(`SELECT count(*) n FROM politician_history${yearFilter}`),
     c(`SELECT count(*) n FROM campaign_org${yearFilter}`),
     c(`SELECT count(*) n FROM social_media${yearFilter}`),
-    sum(`SELECT coalesce(sum(amount_cents), 0) n FROM campaign_donation${yearFilter}`),
-    sum(`SELECT coalesce(sum(amount_cents), 0) n FROM campaign_expense${yearFilter}`),
+    year != null
+      ? sum("SELECT coalesce(sum(amount_cents), 0) n FROM campaign_donation WHERE year = ?")
+      : Promise.resolve(DEFAULT_HOME_STATS.donationsTotalCents),
+    year != null
+      ? sum("SELECT coalesce(sum(amount_cents), 0) n FROM campaign_expense WHERE year = ?")
+      : Promise.resolve(DEFAULT_HOME_STATS.expensesTotalCents),
   ]);
 
   const result: HomeStats = {

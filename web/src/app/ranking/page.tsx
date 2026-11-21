@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { getAssetsRanking, getAssetsGrowthRanking, getAssetYears } from "@/lib/queries";
 import { formatBRL } from "@/lib/format";
@@ -7,6 +8,7 @@ import { PaginationLinks } from "@/components/ui/pagination-links";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchAvatar } from "@/components/search-avatar";
 import { ExportProButton } from "@/components/ui/export-pro-button";
+import { Skeleton } from "@/components/skeleton";
 
 export const dynamic = "force-dynamic";
 
@@ -103,11 +105,13 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranking"
       </section>
 
       <section>
-        {tipo === "bens" ? (
-          <BensTable page={page} year={year} hrefFor={hrefFor} />
-        ) : (
-          <CrescimentoTable page={page} hrefFor={hrefFor} />
-        )}
+        <Suspense fallback={<RankingTableSkeleton />}>
+          {tipo === "bens" ? (
+            <BensTable page={page} year={year} hrefFor={hrefFor} />
+          ) : (
+            <CrescimentoTable page={page} hrefFor={hrefFor} />
+          )}
+        </Suspense>
       </section>
     </div>
   );
@@ -253,6 +257,23 @@ async function CrescimentoTable({
           />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function RankingTableSkeleton() {
+  return (
+    <div className="table-wrap">
+      <div className="flex flex-col gap-3 p-4">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 py-2 border-b border-[var(--border-1)] last:border-0">
+            <Skeleton className="h-4 w-8 flex-none" />
+            <Skeleton className="h-4 w-48 flex-1" />
+            <Skeleton className="h-4 w-24 flex-none" />
+            <Skeleton className="h-4 w-32 flex-none" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

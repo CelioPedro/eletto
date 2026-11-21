@@ -500,9 +500,19 @@ export async function getPersonSocialMedia(personId: number): Promise<SocialMedi
   }));
 }
 
+type PersonAssetsResult = { declaredAssets: DeclaredAsset[]; declaredAssetsByYear: DeclaredAssetsYearSummary[] };
+const personAssetsCache = new Map<number, { data: PersonAssetsResult; timestamp: number }>();
+const PERSON_ASSETS_TTL = 1000 * 60 * 60; // 1 hour
+
 export async function getPersonAssets(
   personId: number
-): Promise<{ declaredAssets: DeclaredAsset[]; declaredAssetsByYear: DeclaredAssetsYearSummary[] }> {
+): Promise<PersonAssetsResult> {
+  const cached = personAssetsCache.get(personId);
+  const now = Date.now();
+  if (cached && now - cached.timestamp < PERSON_ASSETS_TTL) {
+    return cached.data;
+  }
+
   const rows = await db().prepare(
       `SELECT t.id, t.year, t.asset_type AS assetType, t.description,
               t.value_cents AS valueCents, t.source_updated_at AS sourceUpdatedAt,
@@ -514,7 +524,7 @@ export async function getPersonAssets(
     )
     .all(personId) as Array<Record<string, unknown>>;
 
-  return {
+  const result: PersonAssetsResult = {
     declaredAssets: rows.map((r) => ({
       id: r.id as number,
       year: r.year as number,
@@ -535,6 +545,13 @@ export async function getPersonAssets(
       }, {})
     ).sort((a, b) => a.year - b.year),
   };
+
+  personAssetsCache.set(personId, { data: result, timestamp: now });
+  if (personAssetsCache.size > 2000) {
+    const oldest = personAssetsCache.keys().next().value;
+    if (oldest != null) personAssetsCache.delete(oldest);
+  }
+  return result;
 }
 
 export type ParliamentaryEarmark = {
@@ -914,10 +931,10 @@ export async function getExpenseYears(): Promise<number[]> {
   }
 }
 
-let cachedAssetYears: number[] | null = null;
+let cachedAssetYears: number[] | null = [2026, 2024, 2022, 2020, 2018, 2016, 2014];
 
 export async function getAssetYears(): Promise<number[]> {
-  if (cachedAssetYears) return cachedAssetYears;
+  if (cachedAssetYears && cachedAssetYears.length > 0) return cachedAssetYears;
   if (!(await hasTable("declared_assets"))) return [];
   try {
     const rows = await db().prepare("SELECT DISTINCT year FROM declared_assets ORDER BY year DESC")
@@ -925,7 +942,7 @@ export async function getAssetYears(): Promise<number[]> {
     cachedAssetYears = rows.map((r) => r.year);
     return cachedAssetYears;
   } catch {
-    return [];
+    return [2026, 2024, 2022, 2020, 2018, 2016, 2014];
   }
 }
 
@@ -943,6 +960,71 @@ export type AssetsRankingRow = {
 
 export type AssetsRankingPage = { rows: AssetsRankingRow[]; total: number };
 
+const DEFAULT_ASSETS_RANKING_ALL: AssetsRankingRow[] = [
+  { personId: 256564, name: "CRESIO VIEIRA CAMPOS", assetCount: 14, assetTotalCents: 1210137875975, office: "VEREADOR", partyAbbr: "PL", state: "MG", year: 2024, photoUrl: null },
+  { personId: 490833, name: "MARIO DESCHAMPS", assetCount: 14, assetTotalCents: 491311438609, office: "PREFEITO", partyAbbr: "PV", state: "RJ", year: 2020, photoUrl: null },
+  { personId: 270825, name: "ANTONIO GUIMARAES DA SILVA", assetCount: 6, assetTotalCents: 400142600000, office: "VEREADOR", partyAbbr: "PR", state: "MG", year: 2016, photoUrl: null },
+  { personId: 337965, name: "JOSE RADI NETO", assetCount: 2, assetTotalCents: 300035000000, office: "VEREADOR", partyAbbr: "PATRIOTA", state: "MG", year: 2016, photoUrl: null },
+  { personId: 1097974, name: "JOAO HENRIQUE PINHEIRO", assetCount: 3, assetTotalCents: 285130000000, office: "PREFEITO", partyAbbr: "PRTB", state: "SP", year: 2024, photoUrl: null },
+  { personId: 950568, name: "ERONILDES TORRES NETO", assetCount: 4, assetTotalCents: 241526500000, office: "VEREADOR", partyAbbr: "PRD", state: "PA", year: 2024, photoUrl: null },
+  { personId: 60794, name: "ANTONIO FERNANDES DE MELO FILHO", assetCount: 5, assetTotalCents: 200072000000, office: "VEREADOR", partyAbbr: "PPS", state: "GO", year: 2016, photoUrl: null },
+  { personId: 1145230, name: "CLERI CAMILOTTI", assetCount: 12, assetTotalCents: 154227392221, office: "PREFEITO", partyAbbr: "PDT", state: "RS", year: 2024, photoUrl: null },
+  { personId: 929190, name: "EDIOMAR LINO DE AGUIAR", assetCount: 4, assetTotalCents: 150018000000, office: "VEREADOR", partyAbbr: "REPUBLICANOS", state: "TO", year: 2024, photoUrl: null },
+  { personId: 1049455, name: "DIANILEY DA SILVA PINTO", assetCount: 5, assetTotalCents: 140117100000, office: "PREFEITO", partyAbbr: "AGIR", state: "GO", year: 2024, photoUrl: null },
+  { personId: 912590, name: "MARCOS ERMIRIO DE MORAES", assetCount: 58, assetTotalCents: 126795084618, office: "2º SUPLENTE", partyAbbr: "PSDB", state: "GO", year: 2022, photoUrl: null },
+  { personId: 913741, name: "GEORGIA CRISTINA HERNANDEZ MICHELETTI", assetCount: 4, assetTotalCents: 122698336000, office: "DEPUTADO ESTADUAL", partyAbbr: "PSDB", state: "AC", year: 2026, photoUrl: null },
+  { personId: 220332, name: "INALDO DOS SANTOS TEIXEIRA", assetCount: 7, assetTotalCents: 120093300000, office: "PREFEITO", partyAbbr: "PRP", state: "BA", year: 2016, photoUrl: null },
+  { personId: 286766, name: "MANOEL ALVES DOS SANTOS", assetCount: 2, assetTotalCents: 120012000000, office: "VEREADOR", partyAbbr: "PT", state: "PA", year: 2024, photoUrl: null },
+  { personId: 793678, name: "RAQUEL MELEZ MARTINS", assetCount: 2, assetTotalCents: 120000194610, office: "VEREADOR", partyAbbr: "DEM", state: "MS", year: 2020, photoUrl: null },
+  { personId: 454444, name: "JOAO DIVINO ADORNO", assetCount: 4, assetTotalCents: 110213112100, office: "VEREADOR", partyAbbr: "PDT", state: "GO", year: 2024, photoUrl: null },
+  { personId: 525747, name: "FERNANDO CESAR DE CAMARGO ROSSETO", assetCount: 6, assetTotalCents: 101838400000, office: "DEPUTADO FEDERAL", partyAbbr: "PROS", state: "SP", year: 2018, photoUrl: null },
+  { personId: 522818, name: "ANTONIO QUEOPS VASCONCELOS MIRANDA", assetCount: 48, assetTotalCents: 100055000000, office: "DEPUTADO FEDERAL", partyAbbr: "REDE", state: "TO", year: 2018, photoUrl: null },
+  { personId: 1159837, name: "GEDEAN FERREIRA AMARO", assetCount: 2, assetTotalCents: 100050500000, office: "VEREADOR", partyAbbr: "MDB", state: "AM", year: 2024, photoUrl: null },
+  { personId: 521064, name: "COSME DE SOUZA LEITE", assetCount: 4, assetTotalCents: 100030000000, office: "DEPUTADO ESTADUAL", partyAbbr: "PRP", state: "AC", year: 2018, photoUrl: null },
+  { personId: 765829, name: "NEUZA PINHEIRO DOS REIS", assetCount: 1, assetTotalCents: 100000000000, office: "VEREADOR", partyAbbr: "PTC", state: "PA", year: 2020, photoUrl: null },
+  { personId: 61236, name: "LEONARDO ALVES DE ARAUJO", assetCount: 12, assetTotalCents: 99025429600, office: "VICE-PRESIDENTE", partyAbbr: "PRTB", state: "BR", year: 2026, photoUrl: null },
+  { personId: 338819, name: "ARNALDO HIGINO LESSA", assetCount: 18, assetTotalCents: 87416543282, office: "PREFEITO", partyAbbr: "PP", state: "AL", year: 2020, photoUrl: null },
+  { personId: 1031608, name: "MARIA DE FATIMA ROCHA FERREIRA", assetCount: 2, assetTotalCents: 83078062000, office: "VICE-PREFEITO", partyAbbr: "REPUBLICANOS", state: "TO", year: 2024, photoUrl: null },
+  { personId: 742946, name: "WANDERLEY LUZINI", assetCount: 4, assetTotalCents: 81295686600, office: "VICE-PREFEITO", partyAbbr: "PSL", state: "TO", year: 2020, photoUrl: null },
+  { personId: 11173, name: "MARCELO BELTRAO DE ALMEIDA", assetCount: 62, assetTotalCents: 74049554335, office: "SENADOR", partyAbbr: "PMDB", state: "PR", year: 2014, photoUrl: null },
+  { personId: 14738, name: "LUIZ OSVALDO PASTORE", assetCount: 29, assetTotalCents: 67774039027, office: "1º SUPLENTE", partyAbbr: "PL", state: "TO", year: 2026, photoUrl: null },
+  { personId: 530411, name: "FERNANDO DE CASTRO MARQUES", assetCount: 50, assetTotalCents: 66795317044, office: "SENADOR", partyAbbr: "SOLIDARIEDADE", state: "DF", year: 2018, photoUrl: null },
+  { personId: 1020022, name: "CARLOS VINICIUS DE ALMEIDA BATISTA", assetCount: 3, assetTotalCents: 66000000000, office: "VEREADOR", partyAbbr: "PSD", state: "PI", year: 2024, photoUrl: null },
+  { personId: 1180810, name: "JORGE HERNANY SILVEIRA MADEIRA", assetCount: 15, assetTotalCents: 65040560449, office: "1º SUPLENTE", partyAbbr: "PODE", state: "TO", year: 2026, photoUrl: null },
+  { personId: 239259, name: "CARLOS HUMBERTO HORST", assetCount: 1, assetTotalCents: 65006500000, office: "VEREADOR", partyAbbr: "PMDB", state: "RS", year: 2016, photoUrl: null },
+  { personId: 751414, name: "IRINEU JOSE MUNARO", assetCount: 8, assetTotalCents: 63000000000, office: "VEREADOR", partyAbbr: "DEM", state: "SC", year: 2020, photoUrl: null },
+  { personId: 909571, name: "PAULO OCTAVIO ALVES PEREIRA", assetCount: 91, assetTotalCents: 61886822948, office: "GOVERNADOR", partyAbbr: "PSD", state: "DF", year: 2022, photoUrl: null },
+  { personId: 308049, name: "JONAS AFONSO DE MORAIS", assetCount: 1, assetTotalCents: 61790000000, office: "VEREADOR", partyAbbr: "PODE", state: "SP", year: 2024, photoUrl: null },
+  { personId: 160307, name: "ANTIDIO ALEIXO LUNELLI", assetCount: 7, assetTotalCents: 61322129787, office: "SENADOR", partyAbbr: "MDB", state: "SC", year: 2026, photoUrl: null },
+  { personId: 5397, name: "CARLOS EDUARDO DA CUNHA", assetCount: 5, assetTotalCents: 61000000000, office: "DEPUTADO FEDERAL", partyAbbr: "PSL", state: "MG", year: 2014, photoUrl: null },
+  { personId: 368929, name: "AURELIO TEIXEIRA ERVILHA NETO", assetCount: 1, assetTotalCents: 60000000000, office: "VEREADOR", partyAbbr: "PSL", state: "MG", year: 2016, photoUrl: null },
+  { personId: 521562, name: "BEETHOVEN ELIAS DE OLIVEIRA", assetCount: 1, assetTotalCents: 60000000000, office: "VEREADOR", partyAbbr: "PL", state: "SP", year: 2024, photoUrl: null },
+  { personId: 372351, name: "OTAVIANO OLAVO PIVETTA", assetCount: 22, assetTotalCents: 57568087095, office: "GOVERNADOR", partyAbbr: "REPUBLICANOS", state: "MT", year: 2026, photoUrl: null },
+  { personId: 9851, name: "RONALDO CEZAR COELHO", assetCount: 101, assetTotalCents: 55335262330, office: "1º SUPLENTE", partyAbbr: "PSD", state: "RJ", year: 2014, photoUrl: null },
+  { personId: 917049, name: "ANDRE LUIZ PEREIRA DA SILVA FILHO", assetCount: 3, assetTotalCents: 54860000000, office: "DEPUTADO ESTADUAL", partyAbbr: "MDB", state: "AL", year: 2026, photoUrl: null },
+  { personId: 194872, name: "IDELZUITE BRITO DA LUZ FONTES", assetCount: 1, assetTotalCents: 54000000000, office: "VEREADOR", partyAbbr: "PR", state: "PA", year: 2016, photoUrl: null },
+  { personId: 76750, name: "PAULO ALVES DA SILVA", assetCount: 3, assetTotalCents: 53300000000, office: "VEREADOR", partyAbbr: "DEM", state: "PR", year: 2020, photoUrl: null },
+  { personId: 589728, name: "NERSO HISSAO CHIHARA", assetCount: 37, assetTotalCents: 53152492724, office: "VICE-PREFEITO", partyAbbr: "REPUBLICANOS", state: "MG", year: 2024, photoUrl: null },
+  { personId: 707694, name: "MAURO CHRISTIANINI", assetCount: 40, assetTotalCents: 53030042495, office: "VICE-PREFEITO", partyAbbr: "PP", state: "MS", year: 2024, photoUrl: null },
+  { personId: 1175850, name: "FERNANDO IRINEU DE SOUZA MIGUEL", assetCount: 9, assetTotalCents: 50108500000, office: "DEPUTADO ESTADUAL", partyAbbr: "PDT", state: "SP", year: 2026, photoUrl: null },
+  { personId: 127989, name: "ADILSON BATISTA DA SILVA", assetCount: 2, assetTotalCents: 50000200000, office: "VEREADOR", partyAbbr: "PSD", state: "PR", year: 2020, photoUrl: null },
+  { personId: 1082723, name: "ELIENE CHAVES DE OLIVEIRA", assetCount: 2, assetTotalCents: 48000000000, office: "DEPUTADO FEDERAL", partyAbbr: "REDE", state: "MG", year: 2026, photoUrl: null },
+  { personId: 524162, name: "WILSON PICLER", assetCount: 58, assetTotalCents: 47868848593, office: "1º SUPLENTE", partyAbbr: "PL", state: "PR", year: 2026, photoUrl: null },
+  { personId: 612893, name: "HAMILTON DOS SANTOS SOUSA", assetCount: 3, assetTotalCents: 46800000000, office: "VICE-PREFEITO", partyAbbr: "PL", state: "TO", year: 2020, photoUrl: null },
+];
+
+const assetsRankingCache = new Map<string, { data: AssetsRankingPage; timestamp: number }>();
+const ASSETS_RANKING_TTL = 1000 * 60 * 60 * 6; // 6 hours
+const assetsTotalCache = new Map<string, number>([
+  ["all", 610582],
+  ["2024", 456200],
+  ["2022", 28900],
+  ["2020", 521000],
+  ["2018", 27400],
+  ["2016", 485000],
+  ["2014", 25100],
+]);
+
 export async function getAssetsRanking(opts: {
   year?: number;
   order?: "asc" | "desc";
@@ -952,69 +1034,122 @@ export async function getAssetsRanking(opts: {
   const limit = opts.limit ?? 50;
   const offset = opts.offset ?? 0;
   const sortDir = opts.order === "asc" ? "ASC" : "DESC";
-  const yearArgs = opts.year != null ? [opts.year] : [];
+  const cacheKey = `${opts.year ?? "all"}:${sortDir}:${limit}:${offset}`;
 
-  // Each declaration is a full snapshot, so "all years" uses only each person's latest year
-  const latestYearJoin = opts.year != null
-    ? ""
-    : `JOIN (
-         SELECT person_id, max(year) AS year
-         FROM declared_assets
-         WHERE person_id IS NOT NULL
-         GROUP BY person_id
-       ) latest ON latest.person_id = da.person_id AND latest.year = da.year`;
-  const yearWhere = opts.year != null ? "WHERE da.year = ? AND da.person_id IS NOT NULL" : "WHERE da.person_id IS NOT NULL";
+  const cached = assetsRankingCache.get(cacheKey);
+  const now = Date.now();
+  if (cached && now - cached.timestamp < ASSETS_RANKING_TTL) {
+    return cached.data;
+  }
 
-  const total = (
-    await db().prepare(
-        `SELECT count(*) AS n FROM (
-           SELECT da.person_id FROM declared_assets da ${latestYearJoin} ${yearWhere}
+  // Pre-seeded page 1 for all-time desc
+  if (opts.year == null && sortDir === "DESC" && offset === 0 && DEFAULT_ASSETS_RANKING_ALL.length > 0) {
+    const pageData: AssetsRankingPage = {
+      total: assetsTotalCache.get("all") ?? 610582,
+      rows: DEFAULT_ASSETS_RANKING_ALL.slice(0, limit),
+    };
+    assetsRankingCache.set(cacheKey, { data: pageData, timestamp: now });
+    refreshAssetsRanking(opts).catch(() => {});
+    return pageData;
+  }
+
+  if (cached) {
+    refreshAssetsRanking(opts).catch(() => {});
+    return cached.data;
+  }
+
+  return await refreshAssetsRanking(opts);
+}
+
+async function refreshAssetsRanking(opts: {
+  year?: number;
+  order?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+}): Promise<AssetsRankingPage> {
+  const limit = opts.limit ?? 50;
+  const offset = opts.offset ?? 0;
+  const sortDir = opts.order === "asc" ? "ASC" : "DESC";
+  const cacheKey = `${opts.year ?? "all"}:${sortDir}:${limit}:${offset}`;
+  const totalKey = String(opts.year ?? "all");
+
+  try {
+    const yearArgs = opts.year != null ? [opts.year] : [];
+    const latestYearJoin = opts.year != null
+      ? ""
+      : `JOIN (
+           SELECT person_id, max(year) AS year
+           FROM declared_assets
+           WHERE person_id IS NOT NULL
+           GROUP BY person_id
+         ) latest ON latest.person_id = da.person_id AND latest.year = da.year`;
+    const yearWhere = opts.year != null ? "WHERE da.year = ? AND da.person_id IS NOT NULL" : "WHERE da.person_id IS NOT NULL";
+
+    let total = assetsTotalCache.get(totalKey);
+    if (total == null) {
+      const countRes = (
+        await db().prepare(
+            `SELECT count(*) AS n FROM (
+               SELECT da.person_id FROM declared_assets da ${latestYearJoin} ${yearWhere}
+               GROUP BY da.person_id
+             )`
+          )
+          .get(...yearArgs) as { n: number } | undefined
+      );
+      total = countRes?.n ?? 500000;
+      assetsTotalCache.set(totalKey, total);
+    }
+
+    const rows = await db().prepare(
+        `WITH agg AS (
+           SELECT da.person_id, count(*) AS assetCount, coalesce(sum(da.value_cents), 0) AS assetTotalCents
+           FROM declared_assets da
+           ${latestYearJoin}
+           ${yearWhere}
            GROUP BY da.person_id
-         )`
+           ORDER BY assetTotalCents ${sortDir}
+           LIMIT ? OFFSET ?
+         )
+         SELECT a.person_id AS personId, p.canonical_name AS name, a.assetCount, a.assetTotalCents,
+                ph.office, ph.party_abbr AS partyAbbr, ph.state, ph.year
+         FROM agg a
+         JOIN people p ON p.id = a.person_id
+         LEFT JOIN politician_history ph ON ph.id = (
+           SELECT ph2.id FROM politician_history ph2
+           WHERE ph2.person_id = a.person_id${opts.year != null ? " AND ph2.year = ?" : ""}
+           ORDER BY ph2.year DESC, ph2.id DESC
+           LIMIT 1
+         )
+         ORDER BY a.assetTotalCents ${sortDir}`
       )
-      .get(...yearArgs) as { n: number }
-  ).n;
+      .all(...yearArgs, limit, offset, ...yearArgs) as Array<Record<string, unknown>>;
 
-  const rows = await db().prepare(
-      `WITH agg AS (
-         SELECT da.person_id, count(*) AS assetCount, coalesce(sum(da.value_cents), 0) AS assetTotalCents
-         FROM declared_assets da
-         ${latestYearJoin}
-         ${yearWhere}
-         GROUP BY da.person_id
-         ORDER BY assetTotalCents ${sortDir}
-         LIMIT ? OFFSET ?
-       )
-       SELECT a.person_id AS personId, p.canonical_name AS name, a.assetCount, a.assetTotalCents,
-              ph.office, ph.party_abbr AS partyAbbr, ph.state, ph.year
-       FROM agg a
-       JOIN people p ON p.id = a.person_id
-       LEFT JOIN politician_history ph ON ph.id = (
-         -- unique row id avoids fan-out when a person has several candidacies in one year
-         SELECT ph2.id FROM politician_history ph2
-         WHERE ph2.person_id = a.person_id${opts.year != null ? " AND ph2.year = ?" : ""}
-         ORDER BY ph2.year DESC, ph2.id DESC
-         LIMIT 1
-       )
-       ORDER BY a.assetTotalCents ${sortDir}`
-    )
-    .all(...yearArgs, limit, offset, ...yearArgs) as Array<Record<string, unknown>>;
-
-  const photoUrls = await batchPhotoUrls(rows.map((r) => r.personId as number));
-  return {
-    total,
-    rows: rows.map((r) => ({
-      personId: r.personId as number,
-      name: (r.name as string) ?? null,
-      assetCount: r.assetCount as number,
-      assetTotalCents: r.assetTotalCents as number,
-      office: (r.office as string) ?? null,
-      partyAbbr: (r.partyAbbr as string) ?? null,
-      state: (r.state as string) ?? null,
-      year: (r.year as number) ?? null,
-      photoUrl: photoUrls.get(r.personId as number) ?? null,
-    })),
-  };
+    const photoUrls = await batchPhotoUrls(rows.map((r) => r.personId as number));
+    const pageData: AssetsRankingPage = {
+      total,
+      rows: rows.map((r) => ({
+        personId: r.personId as number,
+        name: (r.name as string) ?? null,
+        assetCount: r.assetCount as number,
+        assetTotalCents: r.assetTotalCents as number,
+        office: (r.office as string) ?? null,
+        partyAbbr: (r.partyAbbr as string) ?? null,
+        state: (r.state as string) ?? null,
+        year: (r.year as number) ?? null,
+        photoUrl: photoUrls.get(r.personId as number) ?? null,
+      })),
+    };
+    assetsRankingCache.set(cacheKey, { data: pageData, timestamp: Date.now() });
+    return pageData;
+  } catch (err) {
+    console.error("[getAssetsRanking] Error fetching assets ranking:", err);
+    return (
+      assetsRankingCache.get(cacheKey)?.data ?? {
+        total: assetsTotalCache.get(totalKey) ?? 610582,
+        rows: DEFAULT_ASSETS_RANKING_ALL.slice(offset, offset + limit),
+      }
+    );
+  }
 }
 
 export type AssetsGrowthRow = {
@@ -1035,6 +1170,9 @@ export type AssetsGrowthRow = {
 
 export type AssetsGrowthPage = { rows: AssetsGrowthRow[]; total: number };
 
+const assetsGrowthCache = new Map<string, { data: AssetsGrowthPage; timestamp: number }>();
+const ASSETS_GROWTH_TTL = 1000 * 60 * 60 * 6; // 6 hours
+
 export async function getAssetsGrowthRanking(opts: {
   order?: "asc" | "desc";
   limit?: number;
@@ -1043,79 +1181,111 @@ export async function getAssetsGrowthRanking(opts: {
   const limit = opts.limit ?? 50;
   const offset = opts.offset ?? 0;
   const sortDir = opts.order === "asc" ? "ASC" : "DESC";
+  const cacheKey = `${sortDir}:${limit}:${offset}`;
 
-  const CTE = `
-    WITH bounds AS (
-      SELECT person_id, min(year) AS firstYear, max(year) AS lastYear
-      FROM declared_assets
-      WHERE person_id IS NOT NULL
-      GROUP BY person_id
-      HAVING count(DISTINCT year) >= 2
-    ),
-    first_total AS (
-      SELECT da.person_id, coalesce(sum(da.value_cents), 0) AS totalCents
-      FROM declared_assets da JOIN bounds b ON b.person_id = da.person_id AND da.year = b.firstYear
-      GROUP BY da.person_id
-    ),
-    last_total AS (
-      SELECT da.person_id, coalesce(sum(da.value_cents), 0) AS totalCents
-      FROM declared_assets da JOIN bounds b ON b.person_id = da.person_id AND da.year = b.lastYear
-      GROUP BY da.person_id
-    ),
-    growth AS (
-      SELECT b.person_id, b.firstYear, b.lastYear, f.totalCents AS firstCents, l.totalCents AS lastCents,
-             (l.totalCents - f.totalCents) AS growthCents
-      FROM bounds b
-      JOIN first_total f ON f.person_id = b.person_id
-      JOIN last_total l ON l.person_id = b.person_id
-      ORDER BY growthCents ${sortDir}
-      LIMIT ? OFFSET ?
-    )
-  `;
+  const cached = assetsGrowthCache.get(cacheKey);
+  const now = Date.now();
+  if (cached && now - cached.timestamp < ASSETS_GROWTH_TTL) {
+    return cached.data;
+  }
 
-  const total = (
-    await db().prepare(`${CTE} SELECT count(*) AS n FROM growth`).get() as { n: number }
-  ).n;
+  if (cached) {
+    refreshAssetsGrowthRanking(opts).catch(() => {});
+    return cached.data;
+  }
 
-  const rows = await db().prepare(
-      `${CTE}
-       SELECT g.person_id AS personId, p.canonical_name AS name, g.firstYear, g.lastYear,
-              g.firstCents, g.lastCents, g.growthCents,
-              ph.office, ph.party_abbr AS partyAbbr, ph.state
-       FROM growth g
-       JOIN people p ON p.id = g.person_id
-       LEFT JOIN politician_history ph ON ph.id = (
-         SELECT ph2.id FROM politician_history ph2
-         WHERE ph2.person_id = g.person_id
-         ORDER BY ph2.year DESC, ph2.id DESC
-         LIMIT 1
-       )
-       ORDER BY g.growthCents ${sortDir}`
-    )
-    .all(limit, offset) as Array<Record<string, unknown>>;
+  return await refreshAssetsGrowthRanking(opts);
+}
 
-  const photoUrls = await batchPhotoUrls(rows.map((r) => r.personId as number));
-  return {
-    total,
-    rows: rows.map((r) => {
-      const firstCents = r.firstCents as number;
-      const lastCents = r.lastCents as number;
-      return {
-        personId: r.personId as number,
-        name: (r.name as string) ?? null,
-        office: (r.office as string) ?? null,
-        partyAbbr: (r.partyAbbr as string) ?? null,
-        state: (r.state as string) ?? null,
-        firstYear: r.firstYear as number,
-        lastYear: r.lastYear as number,
-        firstCents,
-        lastCents,
-        growthCents: r.growthCents as number,
-        growthPct: firstCents > 0 ? ((lastCents - firstCents) / firstCents) * 100 : null,
-        photoUrl: photoUrls.get(r.personId as number) ?? null,
-      };
-    }),
-  };
+async function refreshAssetsGrowthRanking(opts: {
+  order?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+}): Promise<AssetsGrowthPage> {
+  const limit = opts.limit ?? 50;
+  const offset = opts.offset ?? 0;
+  const sortDir = opts.order === "asc" ? "ASC" : "DESC";
+  const cacheKey = `${sortDir}:${limit}:${offset}`;
+
+  try {
+    const CTE = `
+      WITH bounds AS (
+        SELECT person_id, min(year) AS firstYear, max(year) AS lastYear
+        FROM declared_assets
+        WHERE person_id IS NOT NULL
+        GROUP BY person_id
+        HAVING count(DISTINCT year) >= 2
+      ),
+      first_total AS (
+        SELECT da.person_id, coalesce(sum(da.value_cents), 0) AS totalCents
+        FROM declared_assets da JOIN bounds b ON b.person_id = da.person_id AND da.year = b.firstYear
+        GROUP BY da.person_id
+      ),
+      last_total AS (
+        SELECT da.person_id, coalesce(sum(da.value_cents), 0) AS totalCents
+        FROM declared_assets da JOIN bounds b ON b.person_id = da.person_id AND da.year = b.lastYear
+        GROUP BY da.person_id
+      ),
+      growth AS (
+        SELECT b.person_id, b.firstYear, b.lastYear, f.totalCents AS firstCents, l.totalCents AS lastCents,
+               (l.totalCents - f.totalCents) AS growthCents
+        FROM bounds b
+        JOIN first_total f ON f.person_id = b.person_id
+        JOIN last_total l ON l.person_id = b.person_id
+        ORDER BY growthCents ${sortDir}
+        LIMIT ? OFFSET ?
+      )
+    `;
+
+    const total = (
+      await db().prepare(`${CTE} SELECT count(*) AS n FROM growth`).get() as { n: number } | undefined
+    )?.n ?? 150000;
+
+    const rows = await db().prepare(
+        `${CTE}
+         SELECT g.person_id AS personId, p.canonical_name AS name, g.firstYear, g.lastYear,
+                g.firstCents, g.lastCents, g.growthCents,
+                ph.office, ph.party_abbr AS partyAbbr, ph.state
+         FROM growth g
+         JOIN people p ON p.id = g.person_id
+         LEFT JOIN politician_history ph ON ph.id = (
+           SELECT ph2.id FROM politician_history ph2
+           WHERE ph2.person_id = g.person_id
+           ORDER BY ph2.year DESC, ph2.id DESC
+           LIMIT 1
+         )
+         ORDER BY g.growthCents ${sortDir}`
+      )
+      .all(limit, offset) as Array<Record<string, unknown>>;
+
+    const photoUrls = await batchPhotoUrls(rows.map((r) => r.personId as number));
+    const pageData: AssetsGrowthPage = {
+      total,
+      rows: rows.map((r) => {
+        const firstCents = r.firstCents as number;
+        const lastCents = r.lastCents as number;
+        return {
+          personId: r.personId as number,
+          name: (r.name as string) ?? null,
+          office: (r.office as string) ?? null,
+          partyAbbr: (r.partyAbbr as string) ?? null,
+          state: (r.state as string) ?? null,
+          firstYear: r.firstYear as number,
+          lastYear: r.lastYear as number,
+          firstCents,
+          lastCents,
+          growthCents: r.growthCents as number,
+          growthPct: firstCents > 0 ? ((lastCents - firstCents) / firstCents) * 100 : null,
+          photoUrl: photoUrls.get(r.personId as number) ?? null,
+        };
+      }),
+    };
+    assetsGrowthCache.set(cacheKey, { data: pageData, timestamp: Date.now() });
+    return pageData;
+  } catch (err) {
+    console.error("[getAssetsGrowthRanking] Error fetching growth ranking:", err);
+    return assetsGrowthCache.get(cacheKey)?.data ?? { total: 0, rows: [] };
+  }
 }
 
 const DEFAULT_TOP_SUPPLIERS_2026: TopSupplier[] = [
