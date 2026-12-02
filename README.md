@@ -93,7 +93,7 @@ Acesse em seu navegador: **`http://localhost:3000`**.
 
 ## 📖 Documentação Estratégica Completa
 
-Para aprofundar na estratégia do projeto, consulte a pasta [`docs/`](file:///c:/Users/celio/politics/elosys/docs):
-- [**Produto (MVP)**](file:///c:/Users/celio/politics/elosys/docs/MVP.md): Escopo detalhado da versão lançada e personas.
-- [**Distribuição (MDV)**](file:///c:/Users/celio/politics/elosys/docs/MDV.md): Estratégia de tração orgânica inicial e abordagem B2B.
-- [**Comercial e Escala**](file:///c:/Users/celio/politics/elosys/docs/COMERCIAL_E_ESCALA.md): Precificação, Unit Economics e crescimento.
+Para aprofundar na estratégia do projeto, consulte a pasta [`docs/`](docs/):
+- [**Produto (MVP)**](docs/MVP.md): Escopo detalhado da versão lançada e personas.
+- [**Distribuição (MDV)**](docs/MDV.md): Estratégia de tração orgânica inicial e abordagem B2B.
+- [**Comercial e Escala**](docs/COMERCIAL_E_ESCALA.md): Precificação, Unit Economics e crescimento.

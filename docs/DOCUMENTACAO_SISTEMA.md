@@ -57,7 +57,7 @@ flowchart TD
 - **Framework Web**: [Next.js 16](https://nextjs.org) (App Router com renderização híbrida SSR/Server Components e Turbopack).
 - **Linguagem**: TypeScript com checagem estrita de tipos (`tsc --noEmit`).
 - **Banco de Dados**: PostgreSQL com conector nativo `pg`, pool configurado para alta concorrência e parsers estritos para dados numéricos (`bigint` -> integer, `numeric` -> float).
-- **Motor de Transpilação de SQL**: Abstração no arquivo [`web/src/lib/db.ts`](file:///c:/Users/celio/politics/elosys/web/src/lib/db.ts) que converte marcadores `?` em parâmetros indexados do Postgres (`$1, $2, ...`), possibilitando queries legíveis e seguras contra injeção de SQL.
+- **Motor de Transpilação de SQL**: Abstração no arquivo [`web/src/lib/db.ts`](../web/src/lib/db.ts) que converte marcadores `?` em parâmetros indexados do Postgres (`$1, $2, ...`), possibilitando queries legíveis e seguras contra injeção de SQL.
 - **Camada Visual**: Tailwind CSS v4, custom variants para modo escuro de alto contraste corporativo (`--bg: #070913`, `--card-tone: #121933`, `--accent: #2563eb`), ícones SVG em linha e microinterações de transição suave.
 - **Gateway de Pagamento**: Stripe API (versão 2026), processando Stripe Checkout Sessions e upgrades automatizados.
 
@@ -113,7 +113,7 @@ O motor proprietário do Eletto analisa a base de dados através de regras anal�
 
 ### 3.6 Módulo Comparador "Frente a Frente" (Opposition Research) (`/comparador`)
 - **Seleção Dinâmica de Oponentes**:
-  - Componente de busca reativa com *debounce* ([`CandidateSearchSlot`](file:///c:/Users/celio/politics/elosys/web/src/components/comparador/candidate-search-slot.tsx)), exibindo foto oficial do TSE, partido, cargo e estado.
+  - Componente de busca reativa com *debounce* ([`CandidateSearchSlot`](../web/src/components/comparador/candidate-search-slot.tsx)), exibindo foto oficial do TSE, partido, cargo e estado.
   - Suporte total a parâmetros de URL compartilháveis (`/comparador?c1=...&c2=...`).
 - **Interseção de Doadores (Quem financia os dois lados?)**:
   - Consulta SQL otimizada cruzando doadores pessoa física e jurídica comuns às campanhas de ambos os concorrentes.
@@ -132,9 +132,9 @@ O motor proprietário do Eletto analisa a base de dados através de regras anal�
   - **Plano Gratuito**: Acesso a consultas básicas e limites padrão de busca.
   - **Plano Pro (R$ 397/mês)**: Dossiês periciais com SHA-256, comparador irrestrito, exportação em planilha e sem limites de busca.
   - **Plano Escritório / Campanha (R$ 1.890/mês)**: Multi-usuários, papel timbrado ilimitado e bancada de minutas jurídicas com IA.
-- **Fluxo de Checkout**: Integração direta com o Stripe Checkout via rota de API [`/api/checkout/create-session`](file:///c:/Users/celio/politics/elosys/web/src/app/api/checkout/create-session/route.ts), com redirect seguro para a página oficial do Stripe e retorno automático para `/checkout/sucesso`, com atualização do plano do usuário no banco.
+- **Fluxo de Checkout**: Integração direta com o Stripe Checkout via rota de API [`/api/checkout/create-session`](../web/src/app/api/checkout/create-session/route.ts), com redirect seguro para a página oficial do Stripe e retorno automático para `/checkout/sucesso`, com atualização do plano do usuário no banco.
 - **Gerenciador de Perfil no Rodapé da Barra Lateral**:
-  - Componente [`SidebarUserProfile`](file:///c:/Users/celio/politics/elosys/web/src/components/auth/sidebar-user-profile.tsx) posicionado no rodapé da sidebar com popover expansivo para cima, exibindo nome, e-mail, badge do plano atual e alternador rápido para testes em ambiente de desenvolvimento.
+  - Componente [`SidebarUserProfile`](../web/src/components/auth/sidebar-user-profile.tsx) posicionado no rodapé da sidebar com popover expansivo para cima, exibindo nome, e-mail, badge do plano atual e alternador rápido para testes em ambiente de desenvolvimento.
 - **Limpeza do Topbar**: Remoção de botões redundantes e correção definitiva de transbordamento horizontal.
 
 ---

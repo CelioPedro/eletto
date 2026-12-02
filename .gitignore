@@ -28,3 +28,8 @@ build/
 # segredos — a chave da DeepSeek (ai-review) vai só por variável de ambiente
 .env
 .env.*
+!.env.example
+
+# Claude Code: preferências pessoais (não versionar)
+.claude/settings.local.json
+CLAUDE.local.md

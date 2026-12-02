@@ -1,0 +1,32 @@
+# Frente: web (produto)
+
+## Estado atual
+- Next.js 16 + React 19 + Tailwind v4, App Router, leitura via `pg`.
+- Módulos: busca, perfil do político (finanças, bens, emendas, redes, sinais), perfis CPF/CNPJ, grafo de conexões
+  (`@xyflow/react` + `d3-force`), ranking de bens, emendas, comparador "Frente a Frente", páginas de sinais
+  (doação circular, sócio-fornecedor, despesa desproporcional, discurso, análise IA), dossiê (`/politico/[id]/dossie`),
+  bancada de minuta jurídica com Gemini (`/peca-juridica`).
+- Produção: Oracle Cloud VM atrás de nginx (ver `infra.md`).
+
+## Arquivos-chave
+`web/src/lib/queries.ts` (todas as leituras), `web/src/app/politico/[id]/*`, `web/src/components/{dossie,comparador,graph,juridico}/*`,
+`web/src/app/api/*`
+
+## Decisões vigentes
+- Server Components por padrão; `<Suspense>` por seção no perfil.
+- Todo dado exibe sua proveniência.
+- Design "forense suíço" de alta densidade (`docs/comercial/01_MANUAL_DESIGN_E_IDENTIDADE.md`).
+
+## Próximos passos
+1. **Dividir `queries.ts` por domínio** (`lib/queries/{person,finance,graph,signals,ranking,comparator,search}.ts`
+   + `index.ts` reexportando). É o maior consumidor de tokens do repo. Fazer em sessão própria, sem mudar comportamento, conferindo com `build`.
+2. Exportação PDF pericial no servidor (hash SHA-256 + carimbo), prioridade alta em `DOCUMENTACAO_SISTEMA.md` §4.
+3. Exportação real XLSX/CSV do `ExportProButton`.
+4. Exportação do relatório do comparador.
+5. Limpeza: remover `bun.lock` (o projeto usa npm), `out.log`, nota de `better-sqlite3` no `web/README.md`.
+
+## Dúvidas em aberto
+- O dossiê hoje é impressão do navegador (A4) ou já existe PDF gerado?
+
+## Log
+- 2026-12-01: arquivo criado na migração para o Claude Code (mapeamento inicial).
