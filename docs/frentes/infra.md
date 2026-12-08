@@ -30,7 +30,9 @@
 
 ## Próximos passos
 1. Avaliar CI mínimo no GitHub Actions: `pytest` + `ruff` + `npm run lint` + `npm run build`.
-2. Documentar o deploy real em `deploy/README.md` e versionar o `docker run` do `eletto-app`.
+2. **Script de deploy versionado** (prioridade, pedido em 2026-12-08): automatizar o roteiro manual descrito acima
+   (build a partir de `git archive` → backup → troca dos arquivos mantendo o `.env` → restart → curl de verificação), com rollback.
+   Documentar em `deploy/README.md` e versionar o `docker run` do `eletto-app` (levantar com `docker inspect`).
 3. Domínio próprio.
 
 **Adiados por decisão** (rever depois de consolidar): remover segredos padrão de `web/scripts/*.js`;

@@ -7,7 +7,7 @@
   `api/checkout/{create-session,pix,status}`, `api/webhook/mercadopago` (o webhook reconsulta o pagamento na API antes de ativar o plano).
 - Créditos (2026-12-02): **só a minuta IA consome**, 1 crédito por geração e só no plano `free`
   (`api/ai/legal-draft/route.ts:22-24`, débito em :115-121, depois da chamada ao Gemini). Dossiê e exportação não consomem.
-  Cadastro = 3 créditos; pagamento grava `credits=999` (sobrescreve, não soma) no webhook, em `checkout/status` e em `checkout/sucesso/page.tsx`.
+  Cadastro = 3 créditos; virar Pro grava `credits=999` (sobrescreve, não soma), tudo centralizado em `billing.ts`.
   Não há compra de pacote de créditos. A mensagem 403 promete "minutas e dossiês ilimitados", mas o dossiê não é medido.
 - **Assinatura e vencimento (2026-12-08, falta testar no sandbox do MP)**: regras em `web/src/lib/billing.ts`.
   - `pro_monthly` no cartão = assinatura MP (`/preapproval` pendente → cliente põe o cartão no `init_point`). No PIX = +1 mês sem renovação (o MP não faz recorrência automática por PIX).
@@ -15,9 +15,11 @@
   - Vencido → volta para `free` com `credits=0`, verificado ao carregar a sessão (`getSessionUser` → `expirePlanIfDue`). Antes de rebaixar, consulta `/authorized_payments/search` (caso o webhook não tenha chegado).
   - `app_purchase` registra cada pagamento aprovado; `mp_payment_id` único evita aplicar o mesmo pagamento duas vezes. Dossiê avulso só registra a compra, sem mudar o plano.
   - Webhook trata `payment`, `subscription_preapproval` e `subscription_authorized_payment`. Cancelamento: `POST /api/checkout/cancel-subscription` (o Pro vai até o vencimento).
-  - Migração: `database/schema_pg_billing.sql` (deu 30 dias a quem já era Pro).
+  - Migração: `database/schema_pg_billing.sql` (rodada em produção e no banco local em 2026-12-08).
+  - Teste local: o MP recusa `back_url` sem https; com origem http, `createMonthlySubscription` usa `MP_BACK_URL_ORIGIN`.
+    Já conferidos no sandbox: criação da assinatura e cancelamento (`status: "cancelled"`). O pagamento ainda não foi testado.
 - `toggle-plan` restrito a admin.
-- `web/src/lib/stripe.ts` e menções a Stripe na página de sucesso são restos.
+- `web/src/lib/stripe.ts` é resto (o ramo Stripe de `checkout/sucesso` já saiu).
 
 ## Arquivos-chave
 `web/src/lib/{auth,mercadopago}.ts`, `web/src/app/api/{auth,checkout,webhook}/**`, `web/src/components/{auth,checkout,planos}/*`
@@ -37,14 +39,15 @@
   Para ter webhook, seria preciso criar uma aplicação MP só do Eletto.
 
 ## Próximos passos
-1. Testar a assinatura no sandbox: criar contas de teste do MP (vendedor e comprador) e rodar com o token do vendedor de teste
-   (o `payer_email` da assinatura precisa ser o e-mail da conta MP que vai pagar). Migração e deploy já feitos em 2026-12-08.
-2. Botão "Cancelar assinatura" na UI (a rota já existe) e mostrar a data de vencimento do Pro (`planExpiresAt` já vem na sessão).
-3. Remover `stripe.ts` e as referências restantes a Stripe (o ramo Stripe de `checkout/sucesso` já saiu); atualizar docs que citam Stripe.
+1. **Próxima sessão:** remover `stripe.ts` e os restos de Stripe (código e docs); validar `x-signature` no webhook do MP
+   (o segredo é o da aplicação compartilhada "ThePirateMax", via env e sem valor padrão; sem segredo, segue só com a reconsulta);
+   corrigir a mensagem 403 da minuta (`api/ai/legal-draft/route.ts:28`), que promete "dossiês ilimitados".
+2. Testar o pagamento da assinatura no sandbox (o Celio vai fazer manualmente). As contas de teste já existem: Buyer e Seller Test User.
+   O token de teste do vendedor está em ThePirateMax → Credenciais → Teste. Rodar local com `MERCADO_PAGO_ACCESS_TOKEN` e `MP_BACK_URL_ORIGIN`,
+   pagar como Buyer Test User (nunca com a conta real) e abrir `localhost/checkout/sucesso?preapproval_id=<id>`.
+3. Botão "Cancelar assinatura" na UI (a rota já existe) e mostrar a data de vencimento do Pro (`planExpiresAt` já vem na sessão).
 4. Limite de uso do dossiê avulso: hoje a compra só fica registrada em `app_purchase`, mas o dossiê não é medido.
-5. Validar a assinatura `x-signature` no webhook do MP (defesa extra além da reconsulta).
-6. Recuperação de senha e verificação de e-mail.
-7. Corrigir a mensagem 403 da minuta (`api/ai/legal-draft/route.ts:28`), que promete "dossiês ilimitados" embora o dossiê não seja medido.
+5. Recuperação de senha e verificação de e-mail.
 
 ## Dúvidas em aberto
 (nenhuma)
@@ -57,3 +60,4 @@
 - 2026-12-08: implementados assinatura MP, vencimento do Pro, `app_purchase` e correção do dossiê que virava Pro.
   Fechada a falha em `checkout/sucesso`, que promovia a Pro o usuário da URL quando ela dizia `status=approved`. Falta testar no sandbox.
 - 2026-12-08: migração rodada em produção (1 Pro passou a vencer em 2027-01-07); deploy do 653d574; decidido seguir sem webhook de assinatura.
+- 2026-12-08: teste no sandbox interrompido antes do pagamento (a assinatura de teste foi cancelada). Ajuste `MP_BACK_URL_ORIGIN` (ec180f5).
