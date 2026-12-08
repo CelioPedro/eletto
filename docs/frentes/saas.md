@@ -31,12 +31,14 @@
 - Cobrança recusada → volta para o free; ao vencer, `credits=0` (2026-12-08).
 - Quem já era Pro ganhou 30 dias a partir da migração (2026-12-08).
 - Dossiê avulso só registra a compra, não dá Pro (2026-12-08).
+- **Sem webhook de assinatura** (2026-12-08): o Eletto usa a aplicação MP "ThePirateMax", que é compartilhada com o ThePirate
+  e aceita uma única URL de webhook, hoje a do backend do ThePirate. Não mexer nela.
+  A assinatura é vinculada na volta para `/checkout/sucesso`, e as renovações são lidas em `/authorized_payments/search` quando o Pro vence.
+  Para ter webhook, seria preciso criar uma aplicação MP só do Eletto.
 
 ## Próximos passos
-1. Pôr a assinatura no ar (Celio): rodar `database/schema_pg_billing.sql` no Postgres **antes** do deploy
-   (sem as colunas, `getSessionUser` falha e todos aparecem deslogados); no painel do MP ("Suas integrações" → Webhooks),
-   ligar os eventos "Planos e assinaturas" apontando para `/api/webhook/mercadopago`; testar com usuários de teste do MP
-   (o `payer_email` da assinatura precisa ser o e-mail da conta MP que vai pagar).
+1. Testar a assinatura no sandbox: criar contas de teste do MP (vendedor e comprador) e rodar com o token do vendedor de teste
+   (o `payer_email` da assinatura precisa ser o e-mail da conta MP que vai pagar). Migração e deploy já feitos em 2026-12-08.
 2. Botão "Cancelar assinatura" na UI (a rota já existe) e mostrar a data de vencimento do Pro (`planExpiresAt` já vem na sessão).
 3. Remover `stripe.ts` e as referências restantes a Stripe (o ramo Stripe de `checkout/sucesso` já saiu); atualizar docs que citam Stripe.
 4. Limite de uso do dossiê avulso: hoje a compra só fica registrada em `app_purchase`, mas o dossiê não é medido.
@@ -54,3 +56,4 @@
 - 2026-12-08: decidido: créditos viram 999 na compra; `pro_monthly` com renovação automática.
 - 2026-12-08: implementados assinatura MP, vencimento do Pro, `app_purchase` e correção do dossiê que virava Pro.
   Fechada a falha em `checkout/sucesso`, que promovia a Pro o usuário da URL quando ela dizia `status=approved`. Falta testar no sandbox.
+- 2026-12-08: migração rodada em produção (1 Pro passou a vencer em 2027-01-07); deploy do 653d574; decidido seguir sem webhook de assinatura.
