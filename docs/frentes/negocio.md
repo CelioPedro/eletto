@@ -6,6 +6,7 @@
 - Modelo e preços: `docs/COMERCIAL_E_ESCALA.md`, `docs/01_VISAO_E_NEGOCIOS.md`.
 - Operação comercial: `docs/comercial/` (00 diretrizes, 01 design, 02 social media, 03 playbook de vendas,
   04 one-pager/pitch, 05 data PR). Peças prontas em `docs/comercial/assets/`.
+- Clientes/pilotos ativos: nenhum (em 2026-12-02).
 - ICPs: escritórios de advocacia eleitoral (prioridade), campanhas/partidos, compliance corporativo, jornalistas.
 
 ## Arquivos-chave
@@ -14,16 +15,16 @@ Os listados acima. Para conteúdo novo: skill `conteudo-comercial`.
 ## Decisões vigentes
 - Neutralidade partidária inegociável; vende-se o método, não a acusação.
 - Linguagem conforme o glossário de `comercial/00_*` §3.
+- Tabela oficial de preços = a do código: dossiê avulso R$ 79, Pro mensal R$ 490, Pro anual R$ 4.680 (2026-12-02).
 
 ## Próximos passos
-1. **Unificar preços**: docs citam valores diferentes (R$ 79/149/490/890/4.900/14.900...) e o código cobra dossiê R$ 79, mensal R$ 490, anual R$ 4.680.
-   Decidir a tabela oficial e atualizar `COMERCIAL_E_ESCALA.md`, `01_VISAO`, `MVP.md`, playbook e one-pager.
+1. **Unificar preços nos docs**: tabela oficial decidida (79 / 490 / 4.680, igual ao código). Atualizar `COMERCIAL_E_ESCALA.md`, `01_VISAO`, `MVP.md`, playbook e one-pager.
 2. Executar as metas de 60 dias do MDV e registrar resultados aqui.
 3. Atualizar os docs que citam Stripe/Asaas (gateway real: Mercado Pago).
 
 ## Dúvidas em aberto
-- Qual é a tabela de preços oficial?
-- Há clientes ou pilotos ativos? (registrar aqui para o Claude ter contexto comercial)
+(nenhuma)
 
 ## Log
 - 2026-12-01: arquivo criado na migração para o Claude Code (mapeamento inicial).
+- 2026-12-02: tabela oficial = preços do código; registrado que não há clientes nem pilotos ativos.

@@ -6,7 +6,11 @@
 - Os dois schemas têm as mesmas tabelas. O Postgres tem a tabela extra `pessoa_fisica_search`.
 - Tabelas de usuário (`app_user`, `app_session`) são usadas pela web mas **não estão** nos scripts `.sql`.
 - Scripts `web/scripts/*.js` escrevem direto no Postgres (sócio-fornecedor, revisão Gemini).
-- **A ponte SQLite → Postgres não está no repositório.**
+- **A ponte SQLite → Postgres não está no repositório** (busca em 2026-12-02, incluindo `dados_tmp/` e arquivos ignorados:
+  nada de pgloader/pg_dump/COPY/psycopg). A carga de produção foi feita fora do repo, por processo não documentado.
+- `pessoa_fisica_search`: só o DDL existe (`database/schema_pg_tables.sql:134`, índices em `schema_pg_indexes.sql`).
+  Nenhum script do repo a preenche; `queries.ts` só lê, e só se a tabela existir.
+- Produção: banco `elosys` = **15 GB** (2026-12-02), no container `the-pirate-db` (postgres:16), ver `infra.md`.
 
 ## Arquivos-chave
 `elosys/schema.sql`, `elosys/db.py`, `database/*.sql`, `web/src/lib/db.ts`, `web/scripts/*.js`
@@ -22,8 +26,8 @@
 4. Médio prazo: avaliar o ETL gravar direto no Postgres e acabar com os dois schemas espelhados.
 
 ## Dúvidas em aberto
-- Qual é o processo atual de carga? Quem cria `pessoa_fisica_search`?
-- Quanto o banco de produção ocupa hoje?
+(nenhuma)
 
 ## Log
 - 2026-12-01: arquivo criado na migração para o Claude Code (mapeamento inicial).
+- 2026-12-02: investigadas carga e tamanho: nenhum script de carga no repo, `pessoa_fisica_search` sem população, banco com 15 GB.

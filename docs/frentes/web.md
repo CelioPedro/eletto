@@ -6,6 +6,7 @@
   (`@xyflow/react` + `d3-force`), ranking de bens, emendas, comparador "Frente a Frente", páginas de sinais
   (doação circular, sócio-fornecedor, despesa desproporcional, discurso, análise IA), dossiê (`/politico/[id]/dossie`),
   bancada de minuta jurídica com Gemini (`/peca-juridica`).
+- Dossiê hoje = impressão A4 do navegador; não há PDF gerado no servidor.
 - Produção: Oracle Cloud VM atrás de nginx (ver `infra.md`).
 
 ## Arquivos-chave
@@ -21,12 +22,14 @@
 1. **Dividir `queries.ts` por domínio** (`lib/queries/{person,finance,graph,signals,ranking,comparator,search}.ts`
    + `index.ts` reexportando). É o maior consumidor de tokens do repo. Fazer em sessão própria, sem mudar comportamento, conferindo com `build`.
 2. Exportação PDF pericial no servidor (hash SHA-256 + carimbo), prioridade alta em `DOCUMENTACAO_SISTEMA.md` §4.
+   Hoje o dossiê sai só pela impressão A4 do navegador.
 3. Exportação real XLSX/CSV do `ExportProButton`.
 4. Exportação do relatório do comparador.
 5. Limpeza: remover `bun.lock` (o projeto usa npm), `out.log`, nota de `better-sqlite3` no `web/README.md`.
 
 ## Dúvidas em aberto
-- O dossiê hoje é impressão do navegador (A4) ou já existe PDF gerado?
+(nenhuma)
 
 ## Log
 - 2026-12-01: arquivo criado na migração para o Claude Code (mapeamento inicial).
+- 2026-12-02: confirmado que o dossiê é impressão A4 do navegador; PDF no servidor segue pendente.
