@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createPreference, PlanType } from "@/lib/mercadopago";
+import { createMonthlySubscription, createPreference, PlanType } from "@/lib/mercadopago";
 import { getSessionUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +26,16 @@ export async function POST(req: Request) {
     const proto =
       req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
     const origin = `${proto}://${host}`;
+
+    // Pro mensal no cartão = assinatura com renovação automática.
+    if (planType === "pro_monthly") {
+      const subscription = await createMonthlySubscription({
+        userId: user.id,
+        userEmail: user.email,
+        origin,
+      });
+      return NextResponse.json({ ok: true, url: subscription.init_point });
+    }
 
     const preference = await createPreference({
       userId: user.id,

@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { getPayment } from "@/lib/mercadopago";
-import { stripe } from "@/lib/stripe";
-import { getPool } from "@/lib/db";
+import { getPayment, getPreapproval, MP_PLANS_CONFIG, PlanType } from "@/lib/mercadopago";
+import { applyOneOffPayment, linkAuthorizedSubscription } from "@/lib/billing";
 import { formatBRL } from "@/lib/format";
 import { PageHeader } from "@/components/shell/shell-context";
 
@@ -12,102 +11,63 @@ export default async function CheckoutSucessoPage({
 }: PageProps<"/checkout/sucesso">) {
   const sp = await searchParams;
 
-  const sessionId = typeof sp.session_id === "string" ? sp.session_id : null;
   const mpPaymentId =
     typeof sp.payment_id === "string"
       ? sp.payment_id
       : typeof sp.collection_id === "string"
       ? sp.collection_id
       : null;
-  const mpStatus =
-    typeof sp.collection_status === "string"
-      ? sp.collection_status
-      : typeof sp.status === "string"
-      ? sp.status
-      : null;
-  const mpExternalRef = typeof sp.external_reference === "string" ? sp.external_reference : null;
+  const preapprovalId = typeof sp.preapproval_id === "string" ? sp.preapproval_id : null;
 
   let isPaid = false;
   let amountCents = 0;
   let customerEmail = "Cliente Eletto";
   let transactionId = "";
   let paymentMethodLabel = "Mercado Pago (PIX / Cartão)";
+  let planType: PlanType | null = null;
+  let isSubscription = false;
 
-  // 1. Verify Mercado Pago
+  // 1. Pagamento avulso (preference/PIX): só vale o status reconsultado na API do MP,
+  //    nunca o que vem na URL.
   if (mpPaymentId) {
     try {
       const payment = await getPayment(mpPaymentId);
       if (payment && payment.status === "approved") {
         isPaid = true;
-        amountCents = Math.round((payment.transaction_amount || 490) * 100);
+        amountCents = Math.round((payment.transaction_amount || 0) * 100);
         customerEmail = payment.payer?.email || "Cliente Eletto";
         transactionId = `MP-${payment.id}`;
         paymentMethodLabel =
           payment.payment_type_id === "bank_transfer"
             ? "Mercado Pago (PIX Instantâneo)"
             : "Mercado Pago (Cartão de Crédito)";
-
-        const targetUserId =
-          payment.external_reference || payment.metadata?.user_id || mpExternalRef;
-        if (targetUserId) {
-          const pool = getPool();
-          await pool.query(
-            `UPDATE app_user
-             SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
-             WHERE id = $1`,
-            [Number(targetUserId)]
-          );
-        }
-      } else if (mpStatus === "approved") {
-        isPaid = true;
-        amountCents = 49000;
-        transactionId = `MP-${mpPaymentId}`;
-        if (mpExternalRef) {
-          const pool = getPool();
-          await pool.query(
-            `UPDATE app_user
-             SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
-             WHERE id = $1`,
-            [Number(mpExternalRef)]
-          );
-        }
+        ({ planType } = await applyOneOffPayment(payment));
       }
     } catch (err) {
       console.error("Erro ao verificar pagamento Mercado Pago:", err);
-      if (mpStatus === "approved") {
-        isPaid = true;
-        amountCents = 49000;
-        transactionId = `MP-${mpPaymentId}`;
-      }
     }
   }
 
-  // 2. Verify Stripe fallback
-  if (!isPaid && sessionId) {
+  // 2. Assinatura mensal (retorno do checkout de assinatura do MP com ?preapproval_id=).
+  if (!isPaid && preapprovalId) {
     try {
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
-      if (session && session.payment_status === "paid") {
+      const pre = await getPreapproval(preapprovalId);
+      if (pre.status === "authorized") {
         isPaid = true;
-        amountCents = session.amount_total || 49000;
-        customerEmail = session.customer_email || session.metadata?.userEmail || "Cliente Eletto";
-        transactionId = `STRIPE-${sessionId.slice(-12)}`;
-        paymentMethodLabel = "Cartão de Crédito (Stripe)";
-
-        const userId = session.metadata?.userId;
-        if (userId) {
-          const pool = getPool();
-          await pool.query(
-            `UPDATE app_user
-             SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
-             WHERE id = $1`,
-            [Number(userId)]
-          );
-        }
+        isSubscription = true;
+        planType = "pro_monthly";
+        amountCents = Math.round(MP_PLANS_CONFIG.pro_monthly.unit_price * 100);
+        customerEmail = pre.payer_email || "Cliente Eletto";
+        transactionId = `MP-ASSINATURA-${pre.id}`;
+        paymentMethodLabel = "Mercado Pago (Assinatura no Cartão)";
+        await linkAuthorizedSubscription(Number(pre.external_reference), pre.id);
       }
     } catch (err) {
-      console.error("Erro ao verificar sessão Stripe:", err);
+      console.error("Erro ao verificar assinatura Mercado Pago:", err);
     }
   }
+
+  const isDossier = planType === "dossier_single";
 
   // If not yet verified or still pending
   if (!isPaid) {
@@ -136,7 +96,7 @@ export default async function CheckoutSucessoPage({
 
   return (
     <div className="py-12 max-w-2xl mx-auto">
-      <PageHeader group="eletto" current="Assinatura Confirmada" />
+      <PageHeader group="eletto" current={isDossier ? "Compra Confirmada" : "Assinatura Confirmada"} />
 
       <div className="overflow-hidden rounded-2xl border-2 border-emerald-500/40 bg-[var(--card-tone)] shadow-2xl">
         {/* Celebration Header */}
@@ -148,10 +108,14 @@ export default async function CheckoutSucessoPage({
             {paymentMethodLabel}
           </span>
           <h1 className="mt-2 text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-            Bem-vindo ao Eletto Pro!
+            {isDossier ? "Compra do dossiê confirmada" : "Bem-vindo ao Eletto Pro!"}
           </h1>
           <p className="mt-1 text-xs text-emerald-100 max-w-md mx-auto">
-            Sua assinatura profissional foi ativada com sucesso. Você agora tem acesso irrestrito à inteligência pericial e dossiês oficiais sem marca d&apos;água.
+            {isDossier
+              ? "O pagamento do dossiê avulso foi registrado. Seu plano atual não foi alterado."
+              : isSubscription
+              ? "Sua assinatura mensal foi autorizada e renova automaticamente no cartão. A primeira cobrança é feita pelo Mercado Pago em até 1 hora; se uma cobrança for recusada, a conta volta ao plano gratuito."
+              : "Seu plano Pro foi ativado. Você agora tem acesso irrestrito à inteligência pericial e dossiês oficiais sem marca d'água."}
           </p>
         </div>
 
@@ -174,7 +138,7 @@ export default async function CheckoutSucessoPage({
             <div className="flex items-center justify-between border-b border-[var(--border-1)] pb-2.5">
               <span className="text-[var(--muted)]">Valor Faturado:</span>
               <span className="font-bold text-base text-[var(--fg-1)]">
-                {amountCents > 0 ? formatBRL(amountCents) : "R$ 490,00"}
+                {formatBRL(amountCents)}
               </span>
             </div>
 
@@ -192,7 +156,7 @@ export default async function CheckoutSucessoPage({
           </div>
 
           {/* Unlocked Benefits */}
-          <div className="mt-6 space-y-2">
+          <div className={isDossier ? "hidden" : "mt-6 space-y-2"}>
             <div className="font-mono text-[10.5px] uppercase font-bold tracking-wider text-[var(--muted-2)] mb-2">
               Recursos Pro Liberados na sua Conta:
             </div>

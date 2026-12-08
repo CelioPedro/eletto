@@ -180,6 +180,98 @@ export async function createPixPayment(params: {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Assinatura recorrente (preapproval) — usada só no pro_monthly pago com cartão.
+// O PIX não tem cobrança recorrente automática no MP; no PIX o mensal vale 30 dias sem renovação.
+// Os avisos de assinatura (subscription_preapproval / subscription_authorized_payment) precisam
+// ser ligados no painel "Suas integrações" do MP: o /preapproval não aceita notification_url.
+// ---------------------------------------------------------------------------
+
+export type MpPreapproval = {
+  id: string;
+  status: string; // pending | authorized | paused | cancelled
+  external_reference?: string | number | null;
+  payer_email?: string;
+  init_point?: string;
+  next_payment_date?: string;
+};
+
+export type MpAuthorizedPayment = {
+  id: number;
+  preapproval_id: string;
+  external_reference?: string | number | null;
+  transaction_amount: number | string;
+  status: string; // scheduled | processed | recycling | cancelled
+  payment?: { id: number; status: string; status_detail?: string } | null;
+};
+
+async function mpFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`https://api.mercadopago.com${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${MERCADO_PAGO_ACCESS_TOKEN}`,
+      "Content-Type": "application/json",
+      ...(init?.headers || {}),
+    },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const errorText = await res.text();
+    console.error(`Erro na API Mercado Pago ${init?.method || "GET"} ${path}:`, res.status, errorText);
+    throw new Error(`Falha na API do Mercado Pago (${res.status})`);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Cria a assinatura mensal pendente; o cliente informa o cartão na página do MP (init_point). */
+export async function createMonthlySubscription(params: {
+  userId: number;
+  userEmail: string;
+  origin: string;
+}): Promise<{ id: string; init_point: string }> {
+  const plan = MP_PLANS_CONFIG.pro_monthly;
+  const data = await mpFetch<MpPreapproval>("/preapproval", {
+    method: "POST",
+    body: JSON.stringify({
+      reason: plan.title,
+      external_reference: params.userId.toString(),
+      payer_email: params.userEmail,
+      auto_recurring: {
+        frequency: 1,
+        frequency_type: "months",
+        transaction_amount: plan.unit_price,
+        currency_id: "BRL",
+      },
+      back_url: `${params.origin}/checkout/sucesso?provider=mercadopago_assinatura`,
+      status: "pending",
+    }),
+  });
+  if (!data.init_point) throw new Error("Mercado Pago não devolveu o link da assinatura.");
+  return { id: data.id, init_point: data.init_point };
+}
+
+export function getPreapproval(id: string) {
+  return mpFetch<MpPreapproval>(`/preapproval/${encodeURIComponent(id)}`);
+}
+
+export function cancelPreapproval(id: string) {
+  return mpFetch<MpPreapproval>(`/preapproval/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ status: "cancelled" }),
+  });
+}
+
+export function getAuthorizedPayment(id: string | number) {
+  return mpFetch<MpAuthorizedPayment>(`/authorized_payments/${encodeURIComponent(String(id))}`);
+}
+
+export async function searchAuthorizedPayments(preapprovalId: string) {
+  const data = await mpFetch<{ results?: MpAuthorizedPayment[] }>(
+    `/authorized_payments/search?preapproval_id=${encodeURIComponent(preapprovalId)}`
+  );
+  return data.results || [];
+}
+
 export async function getPayment(paymentId: string | number) {
   const res = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
     headers: {

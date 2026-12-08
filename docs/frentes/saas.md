@@ -9,6 +9,13 @@
   (`api/ai/legal-draft/route.ts:22-24`, débito em :115-121, depois da chamada ao Gemini). Dossiê e exportação não consomem.
   Cadastro = 3 créditos; pagamento grava `credits=999` (sobrescreve, não soma) no webhook, em `checkout/status` e em `checkout/sucesso/page.tsx`.
   Não há compra de pacote de créditos. A mensagem 403 promete "minutas e dossiês ilimitados", mas o dossiê não é medido.
+- **Assinatura e vencimento (2026-12-08, falta testar no sandbox do MP)**: regras em `web/src/lib/billing.ts`.
+  - `pro_monthly` no cartão = assinatura MP (`/preapproval` pendente → cliente põe o cartão no `init_point`). No PIX = +1 mês sem renovação (o MP não faz recorrência automática por PIX).
+  - `app_user.plan_expires_at`: mensal +1 mês, anual +1 ano, somando ao prazo restante. Cobrança da assinatura aprovada = +1 mês. A adesão dá 1 dia de Pro até a 1ª cobrança.
+  - Vencido → volta para `free` com `credits=0`, verificado ao carregar a sessão (`getSessionUser` → `expirePlanIfDue`). Antes de rebaixar, consulta `/authorized_payments/search` (caso o webhook não tenha chegado).
+  - `app_purchase` registra cada pagamento aprovado; `mp_payment_id` único evita aplicar o mesmo pagamento duas vezes. Dossiê avulso só registra a compra, sem mudar o plano.
+  - Webhook trata `payment`, `subscription_preapproval` e `subscription_authorized_payment`. Cancelamento: `POST /api/checkout/cancel-subscription` (o Pro vai até o vencimento).
+  - Migração: `database/schema_pg_billing.sql` (deu 30 dias a quem já era Pro).
 - `toggle-plan` restrito a admin.
 - `web/src/lib/stripe.ts` e menções a Stripe na página de sucesso são restos.
 
@@ -20,15 +27,22 @@
 - Preços valem pelo código (`unit_price` em `mercadopago.ts`): dossiê avulso R$ 79, Pro mensal R$ 490, Pro anual R$ 4.680.
   Confirmado pelo Celio em 2026-12-02 como tabela oficial.
 - Ao comprar o Pro, os créditos **viram 999** (sobrescreve, não soma). Comportamento atual mantido (2026-12-08).
-- O `pro_monthly` **renova automaticamente** (assinatura recorrente no Mercado Pago) (2026-12-08).
+- O `pro_monthly` **renova automaticamente** no cartão; no PIX vale 1 mês sem renovação (2026-12-08).
+- Cobrança recusada → volta para o free; ao vencer, `credits=0` (2026-12-08).
+- Quem já era Pro ganhou 30 dias a partir da migração (2026-12-08).
+- Dossiê avulso só registra a compra, não dá Pro (2026-12-08).
 
 ## Próximos passos
-1. Implementar renovação automática do `pro_monthly` via assinatura do Mercado Pago (preapproval):
-   criação, webhook de cobrança recorrente, cancelamento e o que acontece quando a cobrança falha. Plano antes de codar.
-2. Remover `stripe.ts` e as referências a Stripe (inclui o ramo Stripe em `checkout/sucesso/page.tsx:101`); atualizar docs que citam Stripe.
-3. Validar a assinatura `x-signature` no webhook do MP (defesa extra além da reconsulta).
-4. Recuperação de senha e verificação de e-mail.
-5. Corrigir a mensagem 403 da minuta (`api/ai/legal-draft/route.ts:28`), que promete "dossiês ilimitados" embora o dossiê não seja medido.
+1. Pôr a assinatura no ar (Celio): rodar `database/schema_pg_billing.sql` no Postgres **antes** do deploy
+   (sem as colunas, `getSessionUser` falha e todos aparecem deslogados); no painel do MP ("Suas integrações" → Webhooks),
+   ligar os eventos "Planos e assinaturas" apontando para `/api/webhook/mercadopago`; testar com usuários de teste do MP
+   (o `payer_email` da assinatura precisa ser o e-mail da conta MP que vai pagar).
+2. Botão "Cancelar assinatura" na UI (a rota já existe) e mostrar a data de vencimento do Pro (`planExpiresAt` já vem na sessão).
+3. Remover `stripe.ts` e as referências restantes a Stripe (o ramo Stripe de `checkout/sucesso` já saiu); atualizar docs que citam Stripe.
+4. Limite de uso do dossiê avulso: hoje a compra só fica registrada em `app_purchase`, mas o dossiê não é medido.
+5. Validar a assinatura `x-signature` no webhook do MP (defesa extra além da reconsulta).
+6. Recuperação de senha e verificação de e-mail.
+7. Corrigir a mensagem 403 da minuta (`api/ai/legal-draft/route.ts:28`), que promete "dossiês ilimitados" embora o dossiê não seja medido.
 
 ## Dúvidas em aberto
 (nenhuma)
@@ -38,3 +52,5 @@
 - 2026-12-02: preços do código confirmados como oficiais (79 / 490 / 4.680); mapeado o consumo de créditos (só minuta IA no plano free).
 - 2026-12-08: segredos do MP em `mercadopago.ts` adiados (repo vai ficar privado). Rever antes de abrir o repo.
 - 2026-12-08: decidido: créditos viram 999 na compra; `pro_monthly` com renovação automática.
+- 2026-12-08: implementados assinatura MP, vencimento do Pro, `app_purchase` e correção do dossiê que virava Pro.
+  Fechada a falha em `checkout/sucesso`, que promovia a Pro o usuário da URL quando ela dizia `status=approved`. Falta testar no sandbox.

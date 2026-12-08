@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
 import { getPool } from "./db";
+import { expirePlanIfDue } from "./billing";
 
 export type AppUser = {
   id: number;
@@ -13,6 +14,8 @@ export type AppUser = {
   organization: string | null;
   phone: string | null;
   createdAt: string;
+  planExpiresAt?: string | null;
+  mpPreapprovalId?: string | null;
 };
 
 export const SESSION_COOKIE_NAME = "eletto_session";
@@ -70,16 +73,25 @@ export async function getSessionUser(): Promise<AppUser | null> {
     if (!token) return null;
 
     const pool = getPool();
-    const res = await pool.query(
-      `SELECT u.id, u.email, u.name, u.role, u.plan, u.plan_status as "planStatus",
-              u.credits, u.organization, u.phone, u.created_at as "createdAt"
-       FROM app_session s
-       JOIN app_user u ON u.id = s.user_id
-       WHERE s.id = $1 AND s.expires_at > NOW()`,
-      [token]
-    );
+    const loadUser = () =>
+      pool.query(
+        `SELECT u.id, u.email, u.name, u.role, u.plan, u.plan_status as "planStatus",
+                u.credits, u.organization, u.phone, u.created_at as "createdAt",
+                u.plan_expires_at as "planExpiresAt", u.mp_preapproval_id as "mpPreapprovalId"
+         FROM app_session s
+         JOIN app_user u ON u.id = s.user_id
+         WHERE s.id = $1 AND s.expires_at > NOW()`,
+        [token]
+      );
 
+    let res = await loadUser();
     if (res.rows.length === 0) return null;
+
+    // Pro vencido (cobrança recusada, PIX não renovado ou assinatura cancelada) volta para o free.
+    if (await expirePlanIfDue(res.rows[0])) {
+      res = await loadUser();
+      if (res.rows.length === 0) return null;
+    }
     return res.rows[0] as AppUser;
   } catch (err) {
     console.error("Erro ao obter usuário da sessão:", err);

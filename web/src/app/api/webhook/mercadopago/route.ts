@@ -1,51 +1,63 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPayment } from "@/lib/mercadopago";
-import { getPool } from "@/lib/db";
+import { getAuthorizedPayment, getPayment, getPreapproval } from "@/lib/mercadopago";
+import {
+  applyAuthorizedPayment,
+  applyOneOffPayment,
+  linkAuthorizedSubscription,
+  markSubscriptionCancelled,
+} from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 
+// Todo evento é reconsultado na API do MP antes de qualquer efeito: o corpo do aviso não é confiável.
+// Tópicos tratados (Webhooks e IPN):
+//   payment                          → pagamento avulso (preference / PIX)
+//   subscription_preapproval         → assinatura criada/atualizada (IPN: preapproval)
+//   subscription_authorized_payment  → cobrança mensal da assinatura (IPN: authorized_payment)
 export async function POST(req: NextRequest) {
   try {
     const url = new URL(req.url);
-    const topic = url.searchParams.get("topic") || url.searchParams.get("type");
-    const idFromQuery = url.searchParams.get("id") || url.searchParams.get("data.id");
-
     const body = await req.json().catch(() => ({}));
-    const id = idFromQuery || body?.data?.id || body?.id;
-    const action = body?.action || body?.type || topic;
+
+    const topic: string =
+      body?.type || url.searchParams.get("type") || url.searchParams.get("topic") || "";
+    const id: string | undefined =
+      url.searchParams.get("data.id") || url.searchParams.get("id") || body?.data?.id || body?.id;
 
     if (!id) {
-      return NextResponse.json({ ok: true, message: "Evento sem ID de pagamento" });
+      return NextResponse.json({ ok: true, message: "Evento sem ID" });
     }
 
-    if (action && !action.includes("payment")) {
-      return NextResponse.json({ ok: true, message: "Ignorado (não é evento de pagamento)" });
-    }
-
-    // Retrieve payment details securely from Mercado Pago
-    const payment = await getPayment(id);
-
-    if (payment && payment.status === "approved") {
-      const userId = payment.external_reference || payment.metadata?.user_id;
-      if (userId) {
-        const pool = getPool();
-        await pool.query(
-          `UPDATE app_user
-           SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
-           WHERE id = $1`,
-          [Number(userId)]
-        );
-        console.log(
-          `[Webhook Mercado Pago] Usuário ID ${userId} promovido a PRO com sucesso via Pagamento ${id}`
-        );
+    if (topic === "subscription_preapproval" || topic === "preapproval") {
+      const pre = await getPreapproval(String(id));
+      if (pre.status === "authorized") {
+        await linkAuthorizedSubscription(Number(pre.external_reference), pre.id);
+      } else if (pre.status === "cancelled" || pre.status === "canceled" || pre.status === "paused") {
+        await markSubscriptionCancelled(pre.id);
       }
+      return NextResponse.json({ ok: true, preapprovalId: pre.id, status: pre.status });
     }
 
-    return NextResponse.json({ ok: true, paymentId: id });
-  } catch (err: any) {
+    if (topic === "subscription_authorized_payment" || topic === "authorized_payment") {
+      const ap = await getAuthorizedPayment(id);
+      const applied = await applyAuthorizedPayment(ap);
+      return NextResponse.json({ ok: true, authorizedPaymentId: ap.id, applied });
+    }
+
+    if (topic === "payment" || (body?.action || "").startsWith("payment.")) {
+      const payment = await getPayment(id);
+      const { applied } = await applyOneOffPayment(payment);
+      if (applied) {
+        console.log(`[Webhook Mercado Pago] Pagamento ${id} aplicado ao usuário ${payment.external_reference}`);
+      }
+      return NextResponse.json({ ok: true, paymentId: id, applied });
+    }
+
+    return NextResponse.json({ ok: true, message: `Ignorado (tópico ${topic || "desconhecido"})` });
+  } catch (err: unknown) {
     console.error("[Webhook Mercado Pago] Erro ao processar notificação:", err);
     // Return 200 so Mercado Pago does not retry indefinitely for unparseable webhooks
-    return NextResponse.json({ ok: false, error: err.message }, { status: 200 });
+    return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 200 });
   }
 }
 

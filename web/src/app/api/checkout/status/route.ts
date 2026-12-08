@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPayment } from "@/lib/mercadopago";
-import { getPool } from "@/lib/db";
-import { getSessionUser } from "@/lib/auth";
+import { applyOneOffPayment } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 
@@ -18,16 +17,7 @@ export async function GET(req: NextRequest) {
     const isApproved = payment.status === "approved";
 
     if (isApproved) {
-      const targetUserId = payment.external_reference || payment.metadata?.user_id;
-      if (targetUserId) {
-        const pool = getPool();
-        await pool.query(
-          `UPDATE app_user
-           SET plan = 'pro', plan_status = 'active', credits = 999, updated_at = NOW()
-           WHERE id = $1`,
-          [Number(targetUserId)]
-        );
-      }
+      await applyOneOffPayment(payment);
     }
 
     return NextResponse.json({
@@ -37,10 +27,10 @@ export async function GET(req: NextRequest) {
       approved: isApproved,
       amount: payment.transaction_amount,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Erro na API /api/checkout/status:", err);
     return NextResponse.json(
-      { error: err.message || "Erro ao consultar status do pagamento" },
+      { error: (err as Error).message || "Erro ao consultar status do pagamento" },
       { status: 500 }
     );
   }
