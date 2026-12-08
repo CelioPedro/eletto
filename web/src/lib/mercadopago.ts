@@ -230,6 +230,10 @@ export async function createMonthlySubscription(params: {
   origin: string;
 }): Promise<{ id: string; init_point: string }> {
   const plan = MP_PLANS_CONFIG.pro_monthly;
+  // O MP recusa back_url sem https (ex.: localhost). Em desenvolvimento, MP_BACK_URL_ORIGIN define a origem de retorno.
+  const backOrigin = params.origin.startsWith("https://")
+    ? params.origin
+    : process.env.MP_BACK_URL_ORIGIN || params.origin;
   const data = await mpFetch<MpPreapproval>("/preapproval", {
     method: "POST",
     body: JSON.stringify({
@@ -242,7 +246,7 @@ export async function createMonthlySubscription(params: {
         transaction_amount: plan.unit_price,
         currency_id: "BRL",
       },
-      back_url: `${params.origin}/checkout/sucesso?provider=mercadopago_assinatura`,
+      back_url: `${backOrigin}/checkout/sucesso?provider=mercadopago_assinatura`,
       status: "pending",
     }),
   });
